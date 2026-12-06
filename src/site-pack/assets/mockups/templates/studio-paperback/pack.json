@@ -1,0 +1,45 @@
+{
+  "id": "studio-paperback",
+  "size": 2000,
+  "region": [
+    486,
+    303,
+    1506,
+    1637
+  ],
+  "levels": [
+    0,
+    1
+  ],
+  "base": "base.png",
+  "probes": [
+    "probe-1.png"
+  ],
+  "slots": [
+    {
+      "name": "front",
+      "aspect": 0.6666666666666666,
+      "bounds": [
+        492,
+        309,
+        1500,
+        1631
+      ],
+      "geometry": {
+        "kind": "homography",
+        "h": [
+          780,
+          228,
+          492,
+          -152,
+          1170,
+          461,
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "edge_px": 2
+}

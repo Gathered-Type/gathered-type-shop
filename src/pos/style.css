@@ -1,0 +1,32 @@
+@import "../components/ui/theme.css";
+@import "../components/ui/status-message.css" layer(components);
+@import "./legacy.css" layer(legacy);
+@import "./redesign.css" layer(components);
+@import "../components/receipt.css" layer(components);
+
+@import "../components/staff-dashboard.css" layer(components);
+@import "../components/order-books-preview.css" layer(components);
+@import "../components/order-workflow.css" layer(components);
+@import "./orders.css" layer(components);
+
+@layer components {
+  .ui-sdk-select {
+    font-weight: 400;
+  }
+}
+
+@layer utilities {
+  .ui-sdk-select-field
+    .ui-select-trigger[data-state="open"]:not(:focus-visible) {
+    border-color: var(--input);
+    --tw-ring-color: transparent;
+  }
+  .ui-sdk-select:not(:has([data-highlighted]))
+    [role="option"][data-state="checked"] {
+    color: var(--foreground);
+    background: #f0f1f3;
+  }
+}
+
+/* The comparison fixture is web-only. */
+@source not "../app/(web)/staff/ui-sdk-fixture/**";

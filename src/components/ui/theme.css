@@ -1,0 +1,718 @@
+@layer ui-sdk, theme, base, legacy, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./loading.css" layer(components);
+@source "../../";
+@source not "../../../.agents/**";
+@source not "../../../.claude/**";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--ui-accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: #fff;
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+@layer base {
+  :root {
+    --background: #fff;
+    --foreground: #171717;
+    --primary: #cc4723;
+    --primary-foreground: #fff;
+    --secondary: #f3f4f5;
+    --secondary-foreground: #202124;
+    --ui-accent: #f9eee9;
+    --accent-foreground: #843019;
+    --ui-muted: #f3f4f5;
+    --muted-foreground: #60636a;
+    --popover: #fff;
+    --popover-foreground: #171717;
+    --border: #dfe1e5;
+    --input: #cdd0d5;
+    --ring: #a83c20;
+    --destructive: #a52d12;
+    --radius: 10px;
+  }
+}
+@layer components {
+  .ui-form-instructions,
+  .ui-field-hint {
+    color: var(--muted-foreground);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .ui-form-instructions {
+    display: none;
+    margin: 0 0 20px;
+  }
+  form:has([required]) > .ui-form-instructions,
+  .ui-form-instructions-custom {
+    display: block;
+  }
+  .ui-form-required-key {
+    display: block;
+    text-align: right;
+    margin: 16px 0 0;
+  }
+  .ui-field-heading {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  label > .ui-field-hint,
+  label > .ui-field-error {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .ui-required,
+  .ui-required-symbol {
+    flex-shrink: 0;
+    color: var(--destructive);
+    font-size: inherit;
+    font-weight: 600;
+    /* Baseline-aligned; a taller box would push required fields below optional ones. */
+    line-height: 1;
+  }
+  .ui-field-hint,
+  .ui-field-error {
+    display: block;
+  }
+  .ui-field-error {
+    color: var(--destructive);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .ui-form-errors {
+    border: 1px solid var(--destructive);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-block: 0 20px;
+    color: var(--destructive);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .ui-form-errors p {
+    margin: 0;
+  }
+  .ui-form-errors ul {
+    margin: 8px 0 0;
+    padding-inline-start: 20px;
+  }
+  .ui-form-errors a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ui-input,
+  .ui-textarea,
+  [role="combobox"] {
+    scroll-margin-block: 120px;
+  }
+  .ui-button {
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .ui-button-content {
+    display: grid;
+    min-width: 0;
+  }
+  .ui-button-content > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .ui-button-content > [aria-hidden="true"] {
+    visibility: hidden;
+  }
+  .ui-button:disabled {
+    cursor: not-allowed;
+  }
+  .ui-button.button,
+  .ui-button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .ui-button.button:hover,
+  .ui-button.primary:hover {
+    background: #b23c1e;
+  }
+  .ui-button.secondary {
+    background: #f3f4f5;
+    border: 1px solid var(--border);
+  }
+  .ui-button.text-button {
+    border: 0;
+    background: transparent;
+    padding-inline: 0;
+    color: #8f3219;
+  }
+  .ui-input,
+  .ui-textarea,
+  .ui-select-trigger {
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 16px;
+  }
+  .ui-input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .ui-input::placeholder,
+  .ui-textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  .ui-input[type="number"] {
+    appearance: textfield;
+  }
+  .ui-input::-webkit-outer-spin-button,
+  .ui-input::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .ui-input[type="checkbox"],
+  .ui-input[type="radio"],
+  .ui-skeleton[data-kind="checkbox"] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 20px;
+    height: 20px;
+    min-height: 20px;
+    padding: 0;
+    margin: 0;
+    flex: 0 0 20px;
+    border: 1.5px solid #858a93;
+    border-radius: 5px;
+    background: #fff;
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  .ui-skeleton[data-kind="checkbox"] {
+    border-color: transparent;
+    background: var(--ui-muted);
+  }
+  .ui-input[type="radio"] {
+    border-radius: 50%;
+  }
+  .ui-input[type="checkbox"]:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .ui-input[type="checkbox"]:checked::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: solid white;
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg) translateY(-1px);
+  }
+  .ui-input[type="radio"]:checked {
+    border-color: var(--primary);
+  }
+  .ui-input[type="radio"]:checked::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  .ui-input[type="checkbox"]:disabled,
+  .ui-input[type="radio"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .ui-input[type="file"] {
+    height: auto;
+    min-height: 44px;
+    padding: 6px;
+  }
+  .ui-input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--secondary);
+    color: var(--foreground);
+    padding: 8px 12px;
+    font: inherit;
+    cursor: pointer;
+  }
+  /* FileDropzone: drop files on the area, or click / press Enter to choose. */
+  .ui-dropzone {
+    position: relative;
+    min-width: 0;
+  }
+  .ui-dropzone > .ui-dropzone-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ui-dropzone > .ui-dropzone-body {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 96px;
+    margin: 0;
+    padding: 20px;
+    border: 1.5px dashed #b9c2bb;
+    border-radius: 8px;
+    background: #f7f9f8;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+  .ui-dropzone.is-compact > .ui-dropzone-body {
+    min-height: 64px;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .ui-dropzone > .ui-dropzone-body:hover,
+  .ui-dropzone.is-ready > .ui-dropzone-body {
+    border-color: var(--primary);
+    background: #fdf6f3;
+  }
+  .ui-dropzone.is-over > .ui-dropzone-body {
+    border-style: solid;
+    border-color: var(--primary);
+    background: #fcf0eb;
+  }
+  .ui-dropzone:has(.ui-dropzone-input:focus-visible) > .ui-dropzone-body {
+    outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    outline-offset: 2px;
+  }
+  .ui-dropzone.is-disabled > .ui-dropzone-body {
+    border-color: #d5dad6;
+    background: #f7f9f8;
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+  }
+  .ui-dropzone-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--primary);
+    box-shadow: inset 0 0 0 1px #e1e5e2;
+  }
+  .ui-dropzone.is-compact .ui-dropzone-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .ui-dropzone.is-disabled .ui-dropzone-icon {
+    color: var(--muted-foreground);
+  }
+  .ui-dropzone-text {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ui-dropzone-text strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .ui-dropzone.is-compact .ui-dropzone-text strong {
+    font-size: 14px;
+  }
+  .ui-dropzone-text > span {
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  .ui-dropzone-choose {
+    flex: none;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid var(--input);
+    border-radius: 6px;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+  }
+  .ui-dropzone.is-disabled .ui-dropzone-choose {
+    opacity: 0.6;
+  }
+  .ui-dropzone > .ui-dropzone-notice {
+    margin: 8px 0 0;
+    color: #a52d12;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  @media (max-width: 520px) {
+    .ui-dropzone > .ui-dropzone-body {
+      flex-wrap: wrap;
+    }
+    .ui-dropzone-choose {
+      width: 100%;
+      text-align: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-dropzone > .ui-dropzone-body {
+      transition: none;
+    }
+  }
+  .ui-select-field {
+    min-width: 0;
+  }
+  label > .ui-select-field {
+    margin: 6px 0 18px;
+  }
+  .ui-select-trigger,
+  .resellers-choice-skeleton {
+    min-height: 44px;
+    width: 100%;
+  }
+  .ui-select-trigger[data-state="open"] {
+    border-color: var(--ring);
+  }
+  .ui-select-content {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .ui-select-content [role="option"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ui-select-content [role="option"][data-state="checked"] {
+    color: #8f3219;
+    background: #fcf0eb;
+  }
+  .ui-select-content [role="option"][data-highlighted] {
+    color: var(--foreground);
+    background: #f0f1f3;
+  }
+  .ui-select-error {
+    color: var(--destructive);
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  .quantity-control {
+    display: inline-flex;
+    width: max-content;
+    max-width: 100%;
+    align-items: center;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+    background: white;
+    overflow: hidden;
+  }
+  .quantity-control:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .quantity-control .ui-button {
+    flex: 0 0 44px;
+    height: 44px;
+    min-height: 44px;
+    width: 44px;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: #f6f6f7;
+    color: #242424;
+  }
+  .quantity-control .ui-button:hover:not(:disabled) {
+    background: #eceef0;
+  }
+  .quantity-control .quantity-value {
+    border: 0;
+    border-inline: 1px solid var(--border);
+    border-radius: 0;
+    width: 58px;
+    min-width: 40px;
+    height: 44px;
+    min-height: 44px;
+    padding: 8px 4px;
+    margin: 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    background: white;
+    box-shadow: none;
+    outline: none;
+  }
+  .quantity-label {
+    display: grid;
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+  }
+  .quantity-control [type="button"]:disabled {
+    opacity: 0.35;
+  }
+  .product-form .quantity-label {
+    margin: 0;
+  }
+  .product-form .buy-row {
+    align-items: end;
+  }
+  .checkout-grid .quantity-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+  .cart-item .quantity-label {
+    margin: 10px 0 16px;
+  }
+  .cart-item .quantity-control,
+  .order-summary .quantity-control {
+    flex-shrink: 0;
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .book-editor details > summary,
+  .pos details > summary,
+  .price-editor > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .book-editor details > summary::before,
+  .pos details > summary::before,
+  .price-editor > summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+}
+
+@layer components {
+  .header-search {
+    overflow: hidden;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+  }
+  .catalog-controls .search {
+    border: 1px solid var(--input);
+    border-radius: 8px;
+    min-height: 44px;
+  }
+  .catalog-controls .ui-select-field {
+    min-width: 0;
+  }
+  .catalog-controls label > .ui-select-field {
+    margin: 0;
+  }
+  .pos-quantity-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sale-line > div {
+    gap: 10px;
+  }
+  .sale-line .ui-select-field {
+    min-width: 110px;
+    max-width: 190px;
+  }
+  .sale-line .pos-quantity-row .ui-button {
+    min-width: 44px;
+  }
+  .quantity-label > span {
+    display: block;
+  }
+  .product-actions {
+    align-items: end;
+  }
+  .ui-button:active {
+    transform: none;
+  }
+  .ui-input[aria-invalid="true"],
+  .ui-select-trigger[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+}
+
+@layer components {
+  a.button,
+  a.secondary {
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+  a.button {
+    background: var(--primary);
+    color: white;
+  }
+  a.secondary {
+    background: var(--secondary);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+  }
+}
+
+@layer components {
+  label:has(> .ui-input[type="checkbox"]),
+  label:has(> .ui-input[type="radio"]) {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+@layer components {
+  .staff > aside .ui-button {
+    flex-shrink: 0;
+  }
+}
+
+@layer components {
+  .ui-empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    font-family: inherit;
+  }
+  .ui-empty-state h2 {
+    margin: 0 0 10px;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .ui-empty-state p {
+    max-width: 48ch;
+    margin: 0 auto;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .empty-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .table-overflow-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 20px 0 8px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .table-overflow-hint svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .table-region > .table-overflow-hint + .table-wrap {
+    margin-top: 8px;
+  }
+  .table-wrap:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  /* Cloudflare Turnstile's slot takes no space until it shows a check. */
+  .human-check:empty {
+    display: none;
+  }
+}
+
+@layer components {
+  .ui-sdk-calendar-weeks > tr > td {
+    border-top: 8px solid transparent;
+    background-clip: padding-box;
+  }
+  .ui-sdk-popover-arrow {
+    pointer-events: none;
+  }
+  .ui-sdk-popover-arrow[data-side="bottom"] {
+    top: 0;
+    transform: translateY(-100%) rotate(180deg);
+  }
+  .ui-sdk-popover-arrow[data-side="top"] {
+    bottom: 0;
+    transform: translateY(100%);
+  }
+  .ui-sdk-popover-arrow[data-side="left"] {
+    right: 0;
+    transform: translateX(75%) rotate(-90deg);
+  }
+  .ui-sdk-popover-arrow[data-side="right"] {
+    left: 0;
+    transform: translateX(-75%) rotate(90deg);
+  }
+  .ui-sdk-select {
+    width: max-content;
+    overscroll-behavior: contain;
+  }
+  .ui-sdk-select-field {
+    position: relative;
+  }
+  .ui-sdk-select-field > [data-slot="select-form-input"]:not([name]) {
+    display: none;
+  }
+  .ui-sdk-select-scroll {
+    position: sticky;
+    z-index: 1;
+    background: var(--popover);
+  }
+  .ui-sdk-select-scroll[data-direction="up"] {
+    top: 0;
+  }
+  .ui-sdk-select-scroll[data-direction="down"] {
+    bottom: 0;
+  }
+  .ui-sdk-combobox {
+    z-index: 100;
+  }
+}

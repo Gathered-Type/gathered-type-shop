@@ -1,0 +1,33 @@
+{
+    "source": "ABA published purchase formula; generated offline using PHP 8.2",
+    "values": {
+        "req_time": "20370412120000",
+        "merchant_id": "fixture-merchant",
+        "tran_id": "TESTPURCHASE",
+        "amount": "12.50",
+        "items": "W10=",
+        "shipping": "",
+        "firstname": "Sample",
+        "lastname": "Reader",
+        "email": "fixture@example.test",
+        "phone": "+12025550100",
+        "type": "purchase",
+        "payment_option": "abapay_khqr",
+        "return_url": "aHR0cHM6Ly9zaG9wLnRlc3QvY2FsbGJhY2s=",
+        "cancel_url": "https://shop.test/en/orders/fixture#token",
+        "continue_success_url": "https://shop.test/en/orders/fixture#token",
+        "return_deeplink": "",
+        "currency": "USD",
+        "custom_fields": "e30=",
+        "return_params": "",
+        "payout": "",
+        "lifetime": "30",
+        "additional_params": "",
+        "google_pay_token": "",
+        "skip_success_page": "1",
+        "view_type": "hosted_view",
+        "payment_gate": "0"
+    },
+    "key": "fixture-key-not-a-credential",
+    "signature": "jmOz4/NRV9IBJAOQbVVMe4qhO/gFcIyvI87tWT72ApVz/voue+1gSBbS7Bm18fSOLXppkkDSgzrMaBGOcU7o6A=="
+}

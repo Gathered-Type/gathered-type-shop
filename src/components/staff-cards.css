@@ -1,0 +1,260 @@
+/* Keep record cards consistent with the customer/books/actions order queues. */
+.staff-record-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+.staff-record-header > div,
+.staff-record-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff .staff-record-header h2,
+.staff .staff-record-header h3 {
+  margin: 0;
+}
+.staff-record-header h3 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.staff .staff-record-meta {
+  display: block;
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.staff-record-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.staff-record-state[data-state="failed"] {
+  color: var(--destructive);
+}
+.staff .staff-record-list {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  margin: 20px 0 28px;
+  list-style: none;
+}
+.staff .staff-record-list > .staff-card {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.staff .staff-record-list .staff-record-header:last-child {
+  margin-bottom: 0;
+}
+.staff-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.staff-record-retry {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.staff .staff-record-retry > label {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 8px;
+  margin: 0;
+}
+.staff .staff-record-retry .ui-input {
+  margin: 0;
+}
+.staff .staff-work-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  list-style: none;
+}
+.staff-work-item > summary::-webkit-details-marker {
+  display: none;
+}
+.staff-record-identity > strong,
+.staff-record-identity > small {
+  display: block;
+}
+.staff-record-identity > strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.staff-record-identity > small {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.staff-work-item > summary svg {
+  flex-shrink: 0;
+}
+.staff-work-item[open] > summary svg {
+  transform: rotate(180deg);
+}
+.staff .staff-cash-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  padding: 20px 0;
+  margin: 0;
+  border-block: 1px solid var(--border);
+}
+.staff-cash-balances dt {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.staff-cash-balances dd {
+  margin: 6px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.staff-cash-form {
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.staff .staff-cash-form h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.staff-cash-form > .inline-fields + .ui-button {
+  margin-top: 16px;
+}
+.staff .staff-cash-form .inline-fields {
+  margin-top: 16px;
+}
+.staff .staff-list li {
+  padding: 20px 24px;
+  border-color: var(--border);
+  align-items: center;
+}
+.staff .staff-page-list li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.staff .staff-list li > div:first-child {
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.staff .staff-list li > div:first-child > span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.staff-list .staff-actions {
+  align-self: center;
+}
+.staff-list .staff-status {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.staff .customer-order-list {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.staff .customer-order-entry {
+  padding: 0;
+  border: 0;
+}
+.guided-order-card.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.guided-order-card.is-stacked .guided-order-actions {
+  grid-column: auto;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  text-align: left;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.guided-order-card.is-stacked .guided-order-buttons {
+  flex: 0 1 auto;
+}
+.customer-order-list .guided-order-identity > strong {
+  font-size: 18px;
+}
+.customer-order-list .guided-order-status > strong {
+  font-size: 20px;
+}
+.customer-order-list .guided-order-identity > small,
+.customer-order-list .guided-order-status > small {
+  margin-top: 0;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .staff .staff-list li {
+    padding: 20px;
+  }
+  .staff .staff-page-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .staff-page-list .staff-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .staff-record-actions {
+    justify-content: flex-start;
+  }
+  .staff .staff-cash-balances {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Account rows share control columns even when a self-account has no actions. */
+.staff-accounts .staff-list {
+  grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+  column-gap: 18px;
+}
+.staff .staff-accounts .staff-list li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.staff-accounts .staff-list li > label {
+  min-width: 136px;
+  margin: 0;
+}
+.staff-accounts .staff-actions:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  .staff-accounts .staff-list {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .staff-accounts .staff-list li > div:first-child,
+  .staff-accounts .staff-actions {
+    grid-column: 1 / -1;
+  }
+}

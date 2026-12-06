@@ -1,0 +1,105 @@
+.sponsorship-communication {
+  margin: 24px 0;
+  padding-block: 20px;
+  border-block: 1px solid var(--border);
+}
+.sponsorship-communication h3,
+.sponsorship-email-preview h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.sponsorship-communication p,
+.sponsorship-communication li,
+.sponsorship-email-preview p {
+  overflow-wrap: anywhere;
+}
+.sponsorship-communication details {
+  margin-block: 20px;
+}
+.sponsorship-communication summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 600;
+}
+.sponsorship-communication details li + li {
+  margin-top: 12px;
+}
+.sponsorship-email-activity {
+  list-style: none;
+  padding: 0;
+}
+.sponsorship-email-activity li {
+  display: grid;
+  gap: 4px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sponsorship-email-activity time,
+.email-preview-details dt {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.sponsorship-email-preview {
+  margin-block: 24px;
+  min-width: 0;
+}
+.email-preview-details {
+  display: grid;
+  gap: 12px;
+}
+.email-preview-details div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 12px;
+}
+.email-preview-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sponsorship-email-frame {
+  display: block;
+  width: 100%;
+  height: 560px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+}
+.sponsorship-email-settings {
+  max-width: 1000px;
+  min-width: 0;
+}
+.sponsorship-email-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sponsorship-email-settings > p {
+  max-width: 70ch;
+}
+.sponsorship-email-settings form > fieldset > label {
+  display: block;
+  margin: 20px 0 8px;
+}
+.sponsorship-email-settings .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 20px;
+}
+.sponsorship-email-selectors {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.sponsorship-email-selectors label {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .sponsorship-email-selectors,
+  .email-preview-details div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

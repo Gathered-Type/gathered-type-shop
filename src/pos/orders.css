@@ -1,0 +1,212 @@
+@media screen {
+  .pos-orders {
+    --staff-content-width: 1180px;
+    max-width: 1236px;
+    padding: 28px;
+    margin-inline: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pos-orders-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  .pos-orders h2 {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 0 0 8px;
+    font-size: 24px;
+    line-height: 1.4;
+  }
+  .pos-orders-heading p {
+    margin: 0;
+    max-width: 65ch;
+    color: var(--muted-foreground);
+    line-height: 1.65;
+  }
+  .pos-order-task-select {
+    margin-bottom: 20px !important;
+    font-weight: 600;
+  }
+  .pos-order-task-select .ui-select-trigger {
+    width: 100%;
+  }
+  .pos-order-queues {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .pos-orders .ui-button {
+    min-height: 44px;
+    white-space: normal;
+    height: auto;
+    text-align: center;
+  }
+  .pos-order-queues strong {
+    font-variant-numeric: tabular-nums;
+    min-width: 1.5em;
+  }
+  .pos-orders-warning {
+    background: #fff1db;
+    color: #704914;
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin-block: 16px;
+  }
+  .pos-orders-warning p {
+    margin: 0 0 12px;
+  }
+  .pos-orders .guided-order-card {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.4fr) minmax(
+        150px,
+        0.8fr
+      );
+    gap: 24px;
+    align-items: start;
+    padding: 24px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 12px;
+    min-width: 0;
+  }
+  .pos-orders label {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+  .pos-orders .guided-order-search {
+    max-width: 620px;
+    margin-bottom: 20px;
+  }
+  .pos-orders .guided-order-search > label {
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .pos-orders .guided-order-search p {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .pos-orders .order-cash-fields .ui-input {
+    margin: 0;
+  }
+  .pos-orders .guide-check,
+  .pos-orders .order-pick-list label {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .pos-orders .guide-check input,
+  .pos-orders .order-pick-list input {
+    margin: 0;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .pos-orders .order-pick-list label {
+    justify-content: start;
+  }
+  .pos-orders .order-pick-list li > label > span {
+    min-width: 0;
+  }
+  .pos-orders .order-pick-list strong {
+    font-weight: 600;
+  }
+  .pos-order-handover,
+  .pos-order-undo {
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    margin-block: 20px;
+  }
+  .pos-order-handover .guide-check,
+  .pos-order-undo .guide-check {
+    margin-block: 16px;
+  }
+  .pos-order-undo summary {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .pos-order-pagination {
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    align-items: center;
+    margin-block: 24px;
+  }
+  @media (max-width: 1000px) {
+    .pos-orders .guided-order-card {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    }
+    .pos-orders .guided-order-actions {
+      grid-column: 1/-1;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+    }
+  }
+  @media (max-width: 700px) {
+    .pos-orders {
+      padding: 20px 16px;
+    }
+    .pos-orders-heading {
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .pos-orders .guided-order-card {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 20px;
+      gap: 16px;
+    }
+    .pos-orders .guided-order-actions {
+      align-items: start;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .pos-orders .order-guide-body {
+      padding: 20px 16px;
+    }
+    .pos-orders .home-section-heading {
+      flex-wrap: wrap;
+    }
+    .pos-orders .staff-wizard-steps {
+      gap: 8px;
+    }
+    .pos-orders .staff-wizard-steps li {
+      flex-direction: column;
+      align-items: start;
+      gap: 8px;
+      min-width: 0;
+      font-size: 13px;
+    }
+    .pos-orders .guided-order-buttons {
+      width: 100%;
+    }
+    .pos-orders .guided-order-buttons .ui-button {
+      flex: 1;
+    }
+    .pos-order-pagination {
+      flex-wrap: wrap;
+    }
+    .rail {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .rail button {
+      padding: 8px 2px;
+      min-width: 0;
+    }
+  }
+}

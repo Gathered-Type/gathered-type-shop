@@ -1,0 +1,102 @@
+@layer ui-sdk;
+@import "../../components/ui/theme.css";
+@import "../../components/ui/status-message.css" layer(components);
+@import "./legacy.css" layer(legacy);
+@import "./redesign.css" layer(components);
+@import "./shopping.css" layer(components);
+@import "./workspace.css" layer(components);
+@import "../../components/receipt.css" layer(components);
+/* Unlayered: restyles shared controls over the homepage hero (see hero.css). */
+@import "./hero.css";
+
+.localized-shop {
+  min-block-size: 100vh;
+}
+.localized-shop :is(h1, h2, p) {
+  text-align: start;
+}
+.localized-shop-header,
+.localized-shop-main,
+.localized-shop-footer {
+  inline-size: min(calc(100% - 2rem), 72rem);
+  margin-inline: auto;
+}
+.localized-shop-header,
+.localized-shop-header nav,
+.localized-shop-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+.localized-shop-header {
+  min-block-size: 5rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--border);
+  justify-content: space-between;
+}
+.localized-shop-header [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.localized-shop-brand img {
+  inline-size: 8rem;
+  block-size: auto;
+}
+.localized-shop-main {
+  min-block-size: 60vh;
+  padding-block: 2rem 3rem;
+}
+.localized-shop-intro {
+  margin-block-end: 2rem;
+}
+.localized-shop-search {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-inline-size: 34rem;
+  margin-block-end: 2rem;
+}
+.localized-shop-search input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+.localized-shop-grid,
+.localized-shop-product {
+  display: grid;
+  gap: 1.5rem;
+}
+.localized-shop-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  padding: 0;
+  list-style: none;
+}
+.localized-shop-grid a {
+  display: grid;
+  gap: 0.5rem;
+}
+.localized-shop-grid img,
+.localized-shop-covers img {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--muted);
+}
+.localized-shop-covers {
+  display: grid;
+  gap: 0.5rem;
+}
+.localized-shop-footer {
+  border-block-start: 1px solid var(--border);
+  padding-block: 1.5rem;
+}
+@media (min-width: 45rem) {
+  .localized-shop-product:has(.localized-shop-covers) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

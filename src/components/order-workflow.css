@@ -1,0 +1,87 @@
+.order-workflow {
+  margin-block: 24px;
+  padding-block: 20px;
+  border-block: 1px solid var(--border);
+}
+.order-workflow h3,
+.order-workflow h4 {
+  margin: 0 0 8px;
+}
+.order-workflow h3 {
+  font-size: 21px;
+}
+.order-workflow h4 {
+  font-size: 18px;
+}
+.order-workflow p {
+  line-height: 1.6;
+}
+.order-workflow > form,
+.order-bank-payment {
+  margin-top: 24px;
+}
+.order-workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.order-workflow .order-cash-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.order-workflow .order-cash-fields label {
+  margin: 0;
+}
+.order-workflow fieldset {
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+  border: 0;
+}
+.order-cash-preview {
+  font-variant-numeric: tabular-nums;
+}
+.order-external-payment {
+  margin-top: 24px;
+}
+.order-external-payment > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 12px;
+  min-height: 44px;
+}
+.order-external-payment > summary svg {
+  flex-shrink: 0;
+}
+.order-external-payment[open] > summary svg {
+  transform: rotate(180deg);
+}
+.order-external-payment .guide-check {
+  margin-block: 20px;
+}
+.order-external-payment,
+.order-recorded-payment {
+  overflow-wrap: anywhere;
+}
+.order-workflow-actions .ui-button {
+  white-space: normal;
+  text-align: center;
+}
+.order-corrections > summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .order-workflow .order-cash-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-workflow-actions .ui-button {
+    flex: 1 1 100%;
+  }
+}

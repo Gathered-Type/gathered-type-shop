@@ -1,0 +1,56 @@
+.git
+.env
+.env.*
+.local
+.private
+private
+captures
+legacy-source
+legacy-data
+backups
+node_modules
+.next
+media
+test-results
+playwright-report
+.taste-skill
+.impeccable
+.superdesign
+*.log
+*.sql*
+*.sqlite*
+*.db
+*.tsbuildinfo
+# Keep imported covers on a volume and rebuild POS bundles in the image.
+public/legacy-media
+public/pos/app.js
+public/pos/app.css
+public/pos/sw.js
+
+# Local package cache is not source or runtime data.
+.pnpm-store/
+
+# Book mockup renderer build output and offline bake tooling.
+mockups/renderer/target
+mockups/bin
+
+# Rebuild the POS shell inside the image.
+public/pos/assets
+public/pos/index.html
+public/pos/release.json
+
+!database/
+!database/*.sql
+public/brand/pos-maskable-512.png
+
+# The pack ships with a private build. Other private material remains local.
+!private/
+private/*
+!private/brand/
+!private/brand/**
+src/domain/brand.json
+src/server/installation.json
+public/brand/
+public/book-mockups/
+public/pos/icon.svg
+mockups/templates/

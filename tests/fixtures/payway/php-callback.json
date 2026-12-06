@@ -1,0 +1,19 @@
+{
+    "source": "ABA documented PHP ksort/concatenation/HMAC algorithm; generated using PHP 8.2 offline",
+    "payload": {
+        "tran_id": "TESTCALLBACK",
+        "status": "0",
+        "original_amount": 3.5,
+        "original_currency": "USD",
+        "first_name": "ឈ្មោះគំរូ",
+        "return_params": {
+            "link": "https://shop.test/km",
+            "name": "សៀវភៅ"
+        },
+        "optional": null,
+        "enabled": true,
+        "disabled": false
+    },
+    "key": "fixture-key-not-a-credential",
+    "signature": "PK9NHZvNYzQVhBPqpQDeJGl/6z/8DHq3Pq9XJkYREu2sK/jPPgElpFWwZWnnhn74Bb9AYbSYM9lBlbMXI+xQUw=="
+}

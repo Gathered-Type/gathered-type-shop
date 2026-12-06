@@ -1,0 +1,79 @@
+.support-reports,
+.support-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+.support-reports h2,
+.support-reports h3,
+.support-reports p {
+  margin: 0;
+}
+.support-reports h3 {
+  margin-top: 1rem;
+}
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+.support-actions label {
+  display: grid;
+  gap: 0.35rem;
+}
+.support-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+.support-totals > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.support-totals dt {
+  font-size: 0.875rem;
+}
+.support-totals dd {
+  margin: 8px 0 0;
+  font-weight: 650;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.support-reports td {
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.support-snapshot {
+  border-top: 1px solid var(--border);
+  padding-top: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+@media (max-width: 700px) {
+  .support-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .support-actions {
+    align-items: stretch;
+  }
+  .support-actions > label {
+    width: 100%;
+  }
+}
+.support-reports > *,
+.support-results > *,
+.support-snapshot > * {
+  min-width: 0;
+}
+.staff .table-wrap .support-line-items {
+  min-width: 1100px;
+}
+.support-reports [aria-label="Monthly support totals table"] table {
+  min-width: 0;
+}

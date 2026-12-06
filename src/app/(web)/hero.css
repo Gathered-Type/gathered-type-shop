@@ -1,0 +1,1018 @@
+/*
+ * The storefront's sunrise palette: the header, beta strip and footer on
+ * every storefront page, and the homepage hero with its Swiper coverflow of
+ * featured books.
+ * Unlayered on purpose: it restyles shared shadcn controls (Tailwind
+ * utilities) and Swiper's own CSS on dark grounds, so every selector is
+ * scoped to the storefront header, footer or .sunrise-hero.
+ */
+
+.site-notice {
+  background: #0d1024;
+  color: #e8e7f2;
+}
+
+/* Header: a midnight-to-indigo bar with the hero's faint lattice, a low warm
+   glow and a thin sunrise line. Over the top of the homepage hero the bar
+   fades out so the header sits on the hero itself. */
+.header {
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: transparent;
+  color: #fff;
+  transition: border-color 0.3s;
+}
+.header::before,
+.header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.header::before {
+  inset: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-opacity='.07' stroke-width='1'%3E%3Cpath d='M28 2 54 28 28 54 2 28Z'/%3E%3Cpath d='M28 16 40 28 28 40 16 28Z' stroke-opacity='.04'/%3E%3C/g%3E%3C/svg%3E")
+      0 0 / 56px 56px,
+    radial-gradient(
+      ellipse 34% 150% at 72% 165%,
+      rgb(207 76 40 / 34%),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 120% at 72% 170%,
+      rgb(201 162 74 / 14%),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #141833 0%, #1c2146 100%);
+}
+.header::after {
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(207 76 40 / 85%) 30%,
+    rgb(227 203 143 / 85%) 62%,
+    transparent 100%
+  );
+}
+:root:has(.sunrise-hero) .header:not([data-scrolled]) {
+  border-bottom-color: transparent;
+}
+:root:has(.sunrise-hero) .header:not([data-scrolled])::before,
+:root:has(.sunrise-hero) .header:not([data-scrolled])::after {
+  opacity: 0;
+}
+.header nav > a,
+.header .browse-trigger,
+.header .selection-count {
+  color: #fff;
+}
+.header nav > a:hover,
+.header .browse-trigger:hover,
+.header .browse-trigger[data-state="open"] {
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+.header .header-search {
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 7%);
+}
+.header .header-search:focus-within {
+  border-color: #e3cb8f;
+  background: rgb(255 255 255 / 11%);
+  outline-color: rgb(227 203 143 / 55%);
+}
+.header .header-search input {
+  color: #fff;
+}
+.header .header-search input::placeholder {
+  color: rgb(255 255 255 / 72%);
+}
+.header .header-search button {
+  color: #fff;
+}
+.header .header-search button:hover {
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+.header :focus-visible {
+  outline-color: #fff;
+}
+
+/* Footer: the same midnight-to-indigo as the header. */
+footer {
+  background: linear-gradient(180deg, #1c2146 0%, #141833 100%);
+}
+footer > p {
+  border-top-color: rgb(255 255 255 / 12%);
+  color: #c9cadc;
+}
+.site-footer .footer-top {
+  align-items: flex-start;
+  gap: 40px;
+}
+.footer-top > .footer-identity {
+  display: block;
+  min-width: 0;
+  max-width: 32rem;
+}
+.footer-brands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+}
+.footer-action-logo {
+  display: block;
+  width: 188px;
+  height: auto;
+}
+.footer-ministry,
+.footer-description {
+  color: #c9cadc;
+  font-size: 14px;
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+.footer-ministry {
+  margin: 24px 0 0;
+}
+.footer-description {
+  margin: 8px 0 0;
+}
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 28px;
+  max-width: 30rem;
+}
+.footer-links a {
+  min-width: 0;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.site-footer a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: #c9cadc;
+  font-size: 14px;
+}
+.footer-copyright {
+  margin: 0;
+}
+.footer-payments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.footer-payments img {
+  display: block;
+  width: 183px;
+  max-width: 100%;
+  height: auto;
+}
+@media (max-width: 760px) {
+  .site-footer .footer-top {
+    flex-direction: column;
+    gap: 28px;
+  }
+  .footer-links {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .footer-brands {
+    gap: 20px;
+  }
+  .site-footer .footer-logo {
+    width: 112px;
+  }
+  .footer-action-logo {
+    width: 144px;
+  }
+  .footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+@media (max-width: 400px) {
+  .footer-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Hero field: midnight to indigo, a sunrise from below, a faint lattice and
+   grain, and a glow tinted by the cover in front. */
+.sunrise-hero {
+  --header-h: 103px;
+  --sunrise-copy: #d3d4e4;
+  --sunrise-muted: #b4b6cf;
+  --sunrise-gold: #e3cb8f;
+  --sunrise-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: calc(var(--header-h) * -1) 0 0;
+  padding-top: var(--header-h);
+  border: 0;
+  color: #fff;
+  background:
+    radial-gradient(
+      ellipse 58% 48% at 70% 108%,
+      rgb(207 76 40 / 95%) 0%,
+      rgb(207 76 40 / 55%) 32%,
+      rgb(201 162 74 / 20%) 58%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 90% 70% at 70% 120%,
+      rgb(201 162 74 / 28%),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #141833 0%, #1f2547 62%, #2c2f5a 100%);
+}
+.sunrise-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-width='1'%3E%3Cpath d='M28 2 54 28 28 54 2 28Z'/%3E%3Cpath d='M28 16 40 28 28 40 16 28Z' stroke-opacity='.55'/%3E%3C/g%3E%3Cg fill='%23c9a24a'%3E%3Ccircle cx='28' cy='2' r='1.4'/%3E%3Ccircle cx='54' cy='28' r='1.4'/%3E%3Ccircle cx='28' cy='54' r='1.4'/%3E%3Ccircle cx='2' cy='28' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 56px 56px;
+  opacity: 0.07;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    rgb(0 0 0 / 50%) 55%,
+    transparent 90%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    rgb(0 0 0 / 50%) 55%,
+    transparent 90%
+  );
+  pointer-events: none;
+}
+.sunrise-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.12;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.sunrise-glow {
+  position: absolute;
+  z-index: -1;
+  top: 10%;
+  right: 6%;
+  width: min(46vw, 700px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: var(--accent-glow, #cf4c28);
+  filter: blur(120px);
+  opacity: 0.32;
+  transition: background-color 1.4s ease;
+  pointer-events: none;
+}
+.sunrise-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  max-width: 1600px;
+  min-height: min(720px, calc(92svh - var(--header-h) - 28px));
+  margin: 0 auto;
+  padding: 28px var(--margin) 52px;
+}
+.sunrise-inner > * {
+  min-width: 0;
+}
+
+/* Copy column, in the storefront's hero type. */
+.sunrise-copy {
+  max-width: 560px;
+}
+.sunrise-copy h1 {
+  max-width: none;
+  margin: 0 0 24px;
+  color: #fff;
+  font-size: clamp(40px, 4.45vw, 64px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+[lang="km"] .sunrise-copy h1 {
+  font-size: clamp(34px, 3.5vw, 52px);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.sunrise-copy > p {
+  max-width: 44ch;
+  margin: 0 0 32px;
+  color: var(--sunrise-copy);
+  font-size: 19px;
+  line-height: 1.65;
+}
+[lang="km"] .sunrise-copy > p {
+  line-height: 1.9;
+}
+.sunrise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sunrise-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 8px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition:
+    background-color 0.16s ease-out,
+    border-color 0.16s ease-out;
+}
+.sunrise-button:hover {
+  border-color: rgb(255 255 255 / 50%);
+  background: rgb(255 255 255 / 7%);
+}
+.sunrise-button.is-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 12px 28px -14px rgb(207 76 40 / 95%);
+}
+.sunrise-button.is-primary:hover {
+  border-color: #b23c1e;
+  background: #b23c1e;
+}
+.sunrise-hero a:focus-visible,
+.sunrise-hero button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.sunrise-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 40px 0 0;
+  padding: 22px 0 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  list-style: none;
+  color: var(--sunrise-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.sunrise-services li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sunrise-services svg {
+  flex: none;
+  color: var(--sunrise-gold);
+}
+
+/* Coverflow stage: the covers stand on a dark contact line over a faint floor reflection. */
+.sunrise-feature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.sunrise-stage {
+  --cover: 244px;
+  /* Floor room for the reflection, in proportion to the cover. */
+  --base: calc(var(--cover) * 0.34);
+  --bleed: 30px;
+  position: relative;
+  width: 100%;
+  height: calc(var(--cover) + var(--base) + 14px);
+}
+.sunrise-sun {
+  position: absolute;
+  bottom: var(--base);
+  left: 50%;
+  width: calc(var(--cover) * 2.1);
+  aspect-ratio: 1;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 170 110 / 55%) 0%,
+    rgb(207 76 40 / 36%) 35%,
+    transparent 68%
+  );
+  filter: blur(6px);
+  animation: sunrise-rise 2.2s var(--sunrise-ease) both;
+  pointer-events: none;
+}
+@keyframes sunrise-rise {
+  from {
+    transform: translate(-50%, 72%);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 50%);
+    opacity: 1;
+  }
+}
+.sunrise-floor {
+  position: absolute;
+  bottom: calc(var(--base) - 40px);
+  left: 50%;
+  width: 120%;
+  height: 90px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 190 150 / 20%),
+    rgb(255 190 150 / 8%) 62%,
+    transparent
+  );
+  pointer-events: none;
+}
+.sunrise-stage .sunrise-coverflow {
+  position: absolute;
+  z-index: 1;
+  inset: -64px calc(var(--bleed) * -1 - 40px) 0;
+  padding: 64px 0 var(--base);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 9%,
+    #000 91%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 9%,
+    #000 91%,
+    transparent
+  );
+  transition: opacity 0.5s ease;
+}
+.sunrise-stage .sunrise-coverflow:not(.swiper-initialized) {
+  opacity: 0;
+}
+.sunrise-coverflow .swiper-wrapper {
+  align-items: flex-end;
+}
+.sunrise-coverflow .sunrise-slide {
+  position: relative;
+  width: var(--cover);
+  height: var(--cover);
+}
+/* Where the cover meets the floor: a short, dark line rather than a wide pool. */
+.sunrise-coverflow .sunrise-slide::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 3%;
+  bottom: -5px;
+  left: 3%;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    hsl(232 50% 4% / 92%),
+    hsl(232 50% 4% / 55%) 55%,
+    transparent
+  );
+  filter: blur(1.5px);
+  pointer-events: none;
+}
+.sunrise-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow:
+    0 1px 0 hsl(232 50% 4% / 45%),
+    0 2px 3px hsl(232 50% 4% / 30%),
+    0 6px 8px -5px hsl(232 50% 4% / 40%);
+}
+.sunrise-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* The inline scale (imageFit) enlarges the photo only as far as the whole book stays in view. */
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* The cover mirrored 1px below itself, strongest at the floor and gone within a
+   third of its height, inside the floor the stage leaves (0.34 × cover). */
+.sunrise-reflection {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  transform: scaleY(-1);
+  -webkit-mask-image: linear-gradient(
+    transparent 69%,
+    rgb(0 0 0 / 3%) 80%,
+    rgb(0 0 0 / 10%) 92%,
+    rgb(0 0 0 / 17%)
+  );
+  mask-image: linear-gradient(
+    transparent 69%,
+    rgb(0 0 0 / 3%) 80%,
+    rgb(0 0 0 / 10%) 92%,
+    rgb(0 0 0 / 17%)
+  );
+  pointer-events: none;
+}
+.sunrise-reflection > span {
+  position: absolute;
+  inset: 0;
+  background: center / contain no-repeat;
+}
+.sunrise-coverflow .swiper-slide-shadow-left,
+.sunrise-coverflow .swiper-slide-shadow-right {
+  border-radius: 16px;
+}
+.sunrise-coverflow .swiper-slide-shadow-left {
+  background-image: linear-gradient(
+    to left,
+    rgb(10 12 30 / 55%),
+    rgb(10 12 30 / 0%)
+  );
+}
+.sunrise-coverflow .swiper-slide-shadow-right {
+  background-image: linear-gradient(
+    to right,
+    rgb(10 12 30 / 55%),
+    rgb(10 12 30 / 0%)
+  );
+}
+
+/* Book details sit straight on the background. */
+/* Positioned so the text paints above the sun and floor glows that spread down from the stage. */
+.sunrise-details,
+.sunrise-controls {
+  position: relative;
+  z-index: 2;
+}
+/* Let the fixed title box overlap the fading reflection, bringing the book
+   details into alignment with the copy column. Covers stay clear of the text. */
+.sunrise-details {
+  width: min(560px, 100%);
+  margin-top: -58px;
+  text-align: center;
+}
+.sunrise-book {
+  animation: sunrise-swap 0.45s var(--sunrise-ease);
+}
+@keyframes sunrise-swap {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.sunrise-title {
+  /* Always two lines tall, title aligned to the bottom, so one- and two-line titles leave the
+     price, actions and controls in the same place. Longer titles end with an ellipsis. */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  block-size: 2.6em;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(20px, 1.9vw, 27px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.sunrise-title a {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+[lang="km"] .sunrise-title {
+  block-size: 3.4em;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+.sunrise-title a:hover {
+  text-decoration: underline;
+}
+.sunrise-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  color: var(--sunrise-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.sunrise-meta > span + span::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--sunrise-muted);
+  font-weight: 400;
+}
+.sunrise-price {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sunrise-book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.sunrise-book-actions .sunrise-button {
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-weight: 500;
+}
+.sunrise-hero .selection-toggle.is-labelled {
+  width: auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 3%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+.sunrise-hero .selection-toggle.is-labelled:hover {
+  border-color: rgb(255 255 255 / 50%);
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+.sunrise-hero .selection-toggle.is-labelled.is-saved {
+  border-color: rgb(255 176 128 / 60%);
+  background: rgb(207 76 40 / 24%);
+  color: #fff;
+}
+.sunrise-hero .selection-toggle.is-labelled.is-saved svg {
+  color: #ff9a73;
+}
+.sunrise-hero .selection-toggle:disabled {
+  opacity: 0.55;
+}
+.sunrise-hero .selection-error {
+  position: static;
+  flex-basis: 100%;
+  max-width: none;
+  margin: 8px 0 0;
+  padding: 0;
+  background: none;
+  color: #ffb4a1;
+  font-size: 13px;
+}
+
+/* Progress and controls. */
+.sunrise-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: min(560px, 100%);
+  margin-top: 20px;
+}
+.sunrise-progress {
+  display: flex;
+  flex: 0 1 230px;
+  gap: 6px;
+}
+.sunrise-progress button {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sunrise-progress span {
+  position: relative;
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 20%);
+}
+.sunrise-progress span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: #fff;
+}
+.sunrise-progress [aria-current] span::after {
+  transform: scaleX(var(--progress, 0));
+}
+.sunrise-progress .is-done span::after {
+  transform: scaleX(1);
+  opacity: 0.5;
+}
+.sunrise-progress button:hover span {
+  background: rgb(255 255 255 / 34%);
+}
+.sunrise-count {
+  flex: none;
+  color: var(--sunrise-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sunrise-buttons {
+  display: flex;
+  gap: 6px;
+}
+.sunrise-buttons button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease-out,
+    border-color 0.16s ease-out;
+}
+.sunrise-buttons button:hover {
+  border-color: rgb(255 255 255 / 50%);
+  background: rgb(255 255 255 / 9%);
+}
+.sunrise-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 1180px) {
+  .sunrise-stage {
+    --cover: 220px;
+  }
+}
+@media (max-width: 1150px) {
+  .sunrise-hero {
+    --header-h: 93px;
+  }
+}
+@media (max-width: 1100px) {
+  .sunrise-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+    min-height: 0;
+    padding-bottom: 48px;
+  }
+  .sunrise-copy {
+    max-width: 640px;
+  }
+  .sunrise-stage {
+    --cover: 244px;
+    max-width: 900px;
+  }
+}
+@media (max-width: 900px) {
+  .sunrise-hero {
+    --header-h: 143px;
+  }
+}
+@media (max-width: 600px) {
+  .sunrise-hero {
+    --header-h: 131px;
+  }
+  .sunrise-inner {
+    gap: 28px;
+    padding: 24px 16px 36px;
+  }
+  .sunrise-copy h1 {
+    margin-bottom: 18px;
+    font-size: 39px;
+    line-height: 1.13;
+  }
+  [lang="km"] .sunrise-copy h1 {
+    font-size: 34px;
+    line-height: 1.5;
+  }
+  .sunrise-copy > p {
+    margin-bottom: 24px;
+    font-size: 16px;
+    line-height: 1.75;
+  }
+  .sunrise-actions .sunrise-button {
+    flex: 1 1 auto;
+  }
+  .sunrise-services {
+    display: none;
+  }
+  .sunrise-stage {
+    --cover: 176px;
+    --bleed: 16px;
+  }
+  .sunrise-details {
+    margin-top: -36px;
+  }
+  .sunrise-title {
+    font-size: 20px;
+  }
+  .sunrise-book-actions > * {
+    flex: 1 1 auto;
+  }
+  .sunrise-count {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sunrise-sun,
+  .sunrise-book {
+    animation: none;
+  }
+  .sunrise-glow,
+  .sunrise-stage .sunrise-coverflow {
+    transition: none;
+  }
+}
+
+/* Missing page: the sunrise field with the way back, then the newest books on
+   their own photo grounds. */
+.missing-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 40px 24px 72px;
+}
+.missing-field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: clamp(48px, 7vw, 88px) 24px;
+  border-radius: 16px;
+  color: #fff;
+  text-align: center;
+  background:
+    radial-gradient(
+      ellipse 60% 55% at 50% 120%,
+      rgb(207 76 40 / 70%) 0%,
+      rgb(207 76 40 / 30%) 38%,
+      rgb(201 162 74 / 12%) 62%,
+      transparent 80%
+    ),
+    linear-gradient(180deg, #141833 0%, #1f2547 62%, #2c2f5a 100%);
+}
+.missing-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-width='1'%3E%3Cpath d='M28 2 54 28 28 54 2 28Z'/%3E%3Cpath d='M28 16 40 28 28 40 16 28Z' stroke-opacity='.55'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 56px 56px;
+  opacity: 0.07;
+  pointer-events: none;
+}
+.missing-field > svg {
+  color: #e3cb8f;
+}
+.missing-field h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 650;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.missing-field p {
+  max-width: 54ch;
+  margin: 0;
+  color: #d3d4e4;
+  line-height: 1.8;
+}
+.missing-field .recovery-actions {
+  justify-content: center;
+  margin-top: 8px;
+}
+.missing-field a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+[lang="km"] .missing-field h1 {
+  font-size: clamp(26px, 3.2vw, 38px);
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+.missing-books {
+  margin-top: 48px;
+}
+.missing-books h2 {
+  margin: 0 0 20px;
+  font-size: 22px;
+}
+.missing-books ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.missing-books a {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.missing-cover {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.missing-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 180ms ease-out;
+}
+.missing-book-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.5;
+}
+[lang="km"] .missing-book-title {
+  line-height: 1.7;
+}
+.missing-books a:hover .missing-book-title {
+  text-decoration: underline;
+}
+@media (hover: hover) and (pointer: fine) {
+  .missing-books a:hover .missing-cover img {
+    transform: scale(1.025);
+  }
+}
+@media (max-width: 760px) {
+  .missing-page {
+    padding: 24px 16px 56px;
+  }
+  .missing-books ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .missing-cover img {
+    transition: none;
+  }
+}

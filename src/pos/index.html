@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#202622" />
+    <meta name="apple-mobile-web-app-title" content="__POS_SHORT_NAME__" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/pos/manifest.webmanifest" />
+    <meta name="pos-build" content="__POS_BUILD_ID__" />
+    <link
+      rel="stylesheet"
+      href="__POS_CSS__"
+      integrity="__POS_CSS_INTEGRITY__"
+    />
+    <title>__POS_NAME__</title>
+    <link rel="apple-touch-icon" href="__POS_ICON__" />
+  </head>
+  <body>
+    <div id="root">
+      <div class="loading">
+        <span class="sr-only" role="status">Opening saved POS…</span>
+        <div aria-busy="true">
+          <div class="ui-loading-reveal" aria-hidden="true">
+            <span class="ui-dot-label" data-align="center">
+              <span class="ui-dot-ring" data-size="large">
+                <span class="ui-dot-core"></span>
+                <span class="ui-dot-ray" style="transform: rotate(0deg)"
+                  ><span class="ui-dot"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(45deg)"
+                  ><span class="ui-dot" style="animation-delay: -0.1875s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(90deg)"
+                  ><span class="ui-dot" style="animation-delay: -0.375s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(135deg)"
+                  ><span class="ui-dot" style="animation-delay: -0.5625s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(180deg)"
+                  ><span class="ui-dot" style="animation-delay: -0.75s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(225deg)"
+                  ><span class="ui-dot" style="animation-delay: -0.9375s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(270deg)"
+                  ><span class="ui-dot" style="animation-delay: -1.125s"></span
+                ></span>
+                <span class="ui-dot-ray" style="transform: rotate(315deg)"
+                  ><span class="ui-dot" style="animation-delay: -1.3125s"></span
+                ></span>
+              </span>
+              <span>Opening saved POS…</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="__POS_JS__" integrity="__POS_JS_INTEGRITY__" defer></script>
+  </body>
+</html>

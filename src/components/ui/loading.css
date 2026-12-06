@@ -1,0 +1,233 @@
+.ui-loading-reveal {
+  pointer-events: none;
+  opacity: 0;
+  animation: ui-loading-reveal 150ms ease-out 150ms forwards;
+}
+
+@keyframes ui-loading-reveal {
+  to {
+    opacity: 1;
+  }
+}
+
+.ui-dot-ring {
+  --dot-size: 4px;
+  --dot-distance: -9px;
+  --dot-color: var(--primary);
+  --dot-alternate: var(--muted-foreground);
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.ui-dot-ring[data-size="large"] {
+  --dot-size: 8px;
+  --dot-distance: -20px;
+  width: 56px;
+  height: 56px;
+}
+
+.ui-dot-ring[data-tone="inverse"] {
+  --dot-color: var(--primary-foreground);
+  --dot-alternate: var(--primary-foreground);
+}
+
+.ui-dot-core,
+.ui-dot {
+  display: block;
+  border-radius: 50%;
+  background: var(--dot-color);
+}
+
+.ui-dot-core {
+  z-index: 1;
+  width: 5px;
+  height: 5px;
+}
+
+.ui-dot-ring[data-size="large"] .ui-dot-core {
+  width: 10px;
+  height: 10px;
+}
+
+.ui-dot-ray {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ui-dot {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  animation: ui-loading-dot 1.5s linear infinite;
+}
+
+.ui-dot-ray:nth-of-type(odd) .ui-dot {
+  background: var(--dot-alternate);
+}
+
+@keyframes ui-loading-dot {
+  0%,
+  37.5%,
+  100% {
+    transform: translateY(var(--dot-distance)) scale(1);
+    opacity: 1;
+  }
+  50%,
+  87.5% {
+    transform: translateY(0) scale(0.65);
+    opacity: 0;
+  }
+}
+
+.ui-dot-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.ui-dot-label[data-align="center"] {
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+
+.ui-skeleton {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ui-muted);
+  position: relative;
+  overflow: hidden;
+}
+
+.ui-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.75),
+    transparent
+  );
+  animation: ui-loading-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes ui-loading-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.ui-skeleton[data-kind="title"] {
+  height: 22px;
+}
+.ui-skeleton[data-kind="block"] {
+  height: 72px;
+}
+.ui-skeleton[data-kind="button"] {
+  height: calc(var(--spacing, 4px) * 11);
+  border-radius: var(--radius-md);
+}
+.ui-skeleton[data-kind="cover"] {
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+}
+
+.ui-skeleton-text {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.ui-skeleton-text::before {
+  content: attr(data-example);
+  visibility: hidden;
+}
+.ui-skeleton-text > .ui-skeleton {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  height: 0.65em;
+  transform: translateY(-50%);
+}
+
+.ui-skeleton-stack,
+.ui-skeleton-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ui-skeleton-form {
+  gap: 16px;
+}
+
+.ui-skeleton-panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  padding: 12px;
+}
+
+.ui-skeleton-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .ui-skeleton-fields[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+:is([data-loading-paused], [data-loading-offscreen]) .ui-skeleton::after,
+:is([data-loading-paused], [data-loading-offscreen]) .ui-dot {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading-reveal {
+    animation-timing-function: step-end;
+    animation-duration: 1ms;
+  }
+  .ui-skeleton::after {
+    animation: none;
+  }
+  .ui-dot {
+    animation: none;
+    transform: translateY(var(--dot-distance)) scale(0.8);
+    opacity: 0.65;
+  }
+}
+
+.ui-loading-reveal
+  :is(
+    .ui-input[readonly],
+    .ui-textarea[readonly],
+    .ui-button:not(.underline-offset-4):has(.ui-skeleton-text)
+  ) {
+  border-color: transparent;
+  background: var(--ui-muted);
+  box-shadow: none;
+}
+
+.ui-loading-reveal .ui-button > .ui-skeleton-text > .ui-skeleton {
+  background: var(--border);
+}
+
+.ui-skeleton-required {
+  visibility: hidden;
+}

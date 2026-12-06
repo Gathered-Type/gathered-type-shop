@@ -1,0 +1,33 @@
+.ghost-settings {
+  margin-block: 32px;
+  min-width: 0;
+  border-top: 1px solid #e3e8e4;
+  padding-top: 28px;
+  overflow-wrap: anywhere;
+}
+.ghost-settings > p {
+  max-width: 70ch;
+}
+.ghost-settings fieldset {
+  margin-block: 24px;
+  max-width: 720px;
+}
+.ghost-settings fieldset label:not(.check) {
+  display: grid;
+  gap: 6px;
+  margin-block: 16px;
+}
+.ghost-settings fieldset label > input {
+  margin: 0;
+}
+.ghost-settings .download-signups :is(th, td) {
+  overflow-wrap: normal;
+  min-width: 8rem;
+}
+.ghost-settings .download-signups .download-contact {
+  min-width: 16rem;
+}
+.ghost-settings .download-contact span {
+  display: block;
+  overflow-wrap: anywhere;
+}

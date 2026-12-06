@@ -1,0 +1,223 @@
+{
+  "name": {
+    "en": "Gathered Type Shop",
+    "km": "Gathered Type Shop"
+  },
+  "shortName": "Gathered Type",
+  "orderReferencePrefix": "GT",
+  "logo": "/brand/shop-logo.png",
+  "inverseLogo": "/brand/shop-logo-reversed.png",
+  "icon": "/brand/site-icon.png",
+  "favicon": "/brand/favicon-32.png",
+  "appleIcon": "/brand/apple-touch-icon.png",
+  "social": {
+    "en": "/brand/social-en.png",
+    "km": "/brand/social-km.png"
+  },
+  "pos": {
+    "name": "Gathered Type Shop POS",
+    "shortName": "Gathered Type POS",
+    "icon192": "/brand/icon-192.png",
+    "icon512": "/brand/icon-512.png",
+    "maskable": ""
+  },
+  "footer": {
+    "owner": {
+      "en": "Gathered Type Shop",
+      "km": "Gathered Type Shop"
+    },
+    "ownerLogo": "",
+    "affiliation": {
+      "en": "",
+      "km": ""
+    }
+  },
+  "site": {
+    "namespace": "gathered-type",
+    "messageDomain": "gathered-type-shop",
+    "defaultLocale": "en",
+    "legacyEnglishHosts": false,
+    "productionOrigins": {
+      "app": "",
+      "km": "",
+      "en": ""
+    },
+    "legacySources": {
+      "km": "",
+      "en": ""
+    },
+    "googleTagId": "",
+    "connectorPath": "/_shop",
+    "ghostWidgetUrl": "",
+    "skuPrefix": "SKU",
+    "selectEmptyValue": "__shop_empty_selection__",
+    "financeRecipient": "",
+    "flags": {
+      "en": "",
+      "km": ""
+    },
+    "paymentImage": "",
+    "footerPaymentImage": "",
+    "pickup": {
+      "map": "",
+      "embed": "",
+      "address": {
+        "en": "Contact the shop for the pickup address.",
+        "km": "សូមទាក់ទងហាងសម្រាប់អាសយដ្ឋានមកយក។"
+      },
+      "hours": {
+        "en": "",
+        "km": ""
+      }
+    },
+    "externalPayment": {
+      "id": "external-transfer",
+      "label": "External transfer",
+      "enabled": false
+    },
+    "copy": {
+      "socialCard": {
+        "top": "#172729",
+        "bottom": "#31575a",
+        "glow": "#96b3a5",
+        "stripe": "#6e9187",
+        "caption": "#e0eee6",
+        "lineBreaks": {}
+      },
+      "description": "Books and digital editions",
+      "headline": {
+        "en": "Find your next book",
+        "km": "ស្វែងរកសៀវភៅដែលអ្នកចូលចិត្ត",
+        "es": "Encuentra tu próximo libro"
+      },
+      "intro": {
+        "en": "Browse print books and digital editions.",
+        "km": "ស្វែងរកសៀវភៅបោះពុម្ព និងសៀវភៅឌីជីថល។",
+        "es": "Explora libros impresos y ediciones digitales."
+      },
+      "footer": {
+        "en": "Discover books and digital editions.",
+        "km": "ស្វែងរកសៀវភៅបោះពុម្ព និងសៀវភៅឌីជីថល។"
+      },
+      "welcome": {
+        "en": "Browse the catalog for print books and digital editions."
+      },
+      "checkout": {
+        "en": "Available delivery and payment options appear at checkout."
+      },
+      "skipKhmer": "រំលងទៅមាតិកា",
+      "businessCity": "",
+      "businessTime": "the shop’s local time",
+      "locationSummary": "Pickup location",
+      "financeMonth": "this calendar month",
+      "offerTimeZone": "",
+      "signupPhone": {
+        "en": "Start with + and the country code.",
+        "km": "ចាប់ផ្តើមដោយ + និងលេខកូដប្រទេស។"
+      },
+      "financeDates": "the shop’s calendar dates",
+      "checkoutPhone": {
+        "en": "Enter a valid phone number starting with + and the country code.",
+        "km": "សូមបញ្ចូលលេខទូរសព្ទត្រឹមត្រូវ ដែលចាប់ផ្តើមដោយ + និងលេខកូដប្រទេស។",
+        "es": "Introduce un teléfono válido que empiece por + y el código del país."
+      },
+      "sponsorshipPhone": {
+        "en": "Enter your sponsorship phone number starting with + and the country code.",
+        "km": "សូមបញ្ចូលលេខទូរសព្ទសម្រាប់សំណើឧបត្ថម្ភ ដែលចាប់ផ្តើមដោយ + និងលេខកូដប្រទេស។",
+        "es": "Introduce el teléfono de la solicitud de ayuda empezando por + y el código del país."
+      },
+      "downloadPhoneHint": {
+        "en": "Start with + and the country code.",
+        "km": "ចាប់ផ្តើមដោយ + និងលេខកូដប្រទេស។"
+      },
+      "examplePhone": "+1 202 555 0100",
+      "sponsorshipPhoneRequired": "A valid international phone number is required for sponsorship.",
+      "spanishEmailExample": "Introduce un correo electrónico válido, como lector@example.test."
+    },
+    "seoName": "",
+    "thanksName": {
+      "en": "",
+      "km": ""
+    },
+    "verifiedReadingFiles": {},
+    "mockupTemplates": [
+      {
+        "id": "studio-paperback",
+        "name": "Studio paperback",
+        "description": "A softcover on a warm, neutral background.",
+        "binding": "paperback",
+        "aspect": 0.6666666666666666,
+        "thickness": "thick",
+        "spine": false
+      }
+    ],
+    "workspaceLanguages": true,
+    "documentLanguage": "",
+    "categoryAliases": [
+      [
+        "children",
+        "Children’s books",
+        "កុមារ",
+        "Childrens",
+        "Childrens Books",
+        "Children's Books"
+      ],
+      [
+        "fiction",
+        "Fiction",
+        "ប្រលោមលោក"
+      ],
+      [
+        "history",
+        "History",
+        "ប្រវត្តិសាស្ត្រ"
+      ],
+      [
+        "art",
+        "Art",
+        "សិល្បៈ"
+      ]
+    ],
+    "primaryCategories": [
+      "children",
+      "fiction",
+      "history",
+      "art"
+    ]
+  },
+  "operations": {
+    "backupObjectPrefix": "gathered-type-shop",
+    "timeZone": "UTC",
+    "weekStartsOn": 0,
+    "accountingCurrency": "USD",
+    "alternateCashCurrency": "KHR",
+    "cash": {
+      "rate": 4000,
+      "offlineHours": 48,
+      "tillManagementEnabled": false,
+      "changeCurrency": "USD"
+    },
+    "tax": {
+      "mode": "included",
+      "rateBps": 0
+    },
+    "receipt": {
+      "legalName": "",
+      "address": "",
+      "phone": "",
+      "email": "",
+      "website": "",
+      "registration": "",
+      "note": "Thank you for visiting. / អរគុណដែលបានមក។",
+      "dateLocales": {
+        "en": "en-GB",
+        "km": "km-KH"
+      },
+      "dateStyle": "medium",
+      "timeStyle": "short"
+    },
+    "contentDefaultLocale": "en",
+    "signupCountryCode": "",
+    "alternateCashLabel": "Riel (KHR)"
+  }
+}

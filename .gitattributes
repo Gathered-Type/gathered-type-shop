@@ -1,0 +1,2 @@
+# Dependency patch context must preserve the upstream file's whitespace.
+patches/*.patch -whitespace

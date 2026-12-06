@@ -1,0 +1,73 @@
+# Local secrets, private captures, and runtime data never belong in Git.
+.env
+.env.*
+!.env.example
+.local/
+.private/
+private/
+captures/
+legacy-source/
+legacy-data/
+backups/
+*.sql
+*.sql.*
+*.sqlite*
+*.db
+*.dump
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.wpress
+*.log
+*.pem
+*.key
+id_ed25519*
+wp-config.php
+node_modules/
+.next/
+dist/
+coverage/
+__pycache__/
+*.pyc
+.DS_Store
+.worktrees/
+media/
+public/legacy-media/
+public/pos/app.js
+public/pos/app.css
+.taste-skill/
+.impeccable/review/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+public/pos/sw.js
+!database/
+!database/[0-9][0-9][0-9]-*.sql
+
+# Local Superdesign context, uploads and canvas state.
+.superdesign/
+
+# Local package cache is not source or runtime data.
+.pnpm-store/
+
+# Book mockup renderer build output
+mockups/renderer/target/
+mockups/bin/
+
+# Reproducible POS release output; templates live in src/pos.
+public/pos/assets/
+public/pos/index.html
+public/pos/release.json
+/public/pos/manifest.webmanifest
+
+public/brand/pos-maskable-512.png
+
+# Build output from the selected installation pack.
+/src/domain/brand.json
+src/server/installation.json
+/public/brand/
+/public/book-mockups/
+/public/pos/icon.svg
+/mockups/templates/

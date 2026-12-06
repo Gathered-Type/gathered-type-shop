@@ -1,0 +1,104 @@
+.order-books-preview {
+  min-width: 0;
+  margin-top: 12px;
+  text-align: left;
+}
+.order-books-label {
+  display: block;
+  color: #60636a;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.order-books-preview ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.order-books-preview li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: #202124;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.order-books-preview li > strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: #4d5551;
+}
+.order-books-preview li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.order-books-preview.is-expanded li > span {
+  display: block;
+  overflow: visible;
+}
+.order-books-preview > .ui-button {
+  padding-inline: 0;
+  margin-top: 4px;
+  height: auto;
+  min-height: 44px;
+  font-size: 13px;
+  color: #843019;
+}
+.guided-order-card .order-books-preview {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.sponsorship-request-card {
+  padding: 18px;
+  border: 1px solid #dfe1e5;
+  border-radius: 10px;
+  background: #fff;
+}
+.sponsorship-request-card > .ui-button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: 0;
+}
+.sponsorship-request-card small {
+  display: block;
+  font-weight: 400;
+}
+.staff-undo-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border: 1px solid #dfe1e5;
+  background: #fff;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.staff-undo-notice > span {
+  flex: 1 1 260px;
+}
+.order-cancellation {
+  margin-top: 20px;
+}
+.guided-order-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.guided-order-card .order-books-preview:not(.is-expanded) li > span {
+  -webkit-line-clamp: 1;
+}

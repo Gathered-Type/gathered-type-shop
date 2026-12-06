@@ -1,0 +1,226 @@
+.staff .sponsorship-review .sponsorship-requester {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin: 20px 0 12px;
+  font-size: 18px;
+}
+.sponsorship-requester > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sponsorship-requester a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 8px;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.staff .sponsorship-review .request-line {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  font-size: 16px;
+}
+.staff .sponsorship-review .request-line h3 {
+  font-size: 18px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sponsorship-book-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 24px;
+}
+.sponsorship-line-prices,
+.sponsorship-costs dl {
+  margin: 0;
+}
+.sponsorship-line-prices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.sponsorship-line-prices dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-bottom: 4px;
+}
+.sponsorship-costs dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-block: 8px;
+}
+.sponsorship-line-prices dd,
+.sponsorship-costs dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sponsorship-line-prices dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sponsorship-request-reason {
+  margin-top: 12px;
+}
+.staff .sponsorship-review .sponsorship-request-reason h4,
+.staff .sponsorship-review .sponsorship-request-reason h3 {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  margin: 0 0 6px;
+}
+.sponsorship-request-reason p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sponsorship-costs {
+  margin-block: 16px 24px;
+}
+.staff .sponsorship-review .sponsorship-costs h3 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.sponsorship-cost-total {
+  font-weight: 600;
+}
+.sponsorship-costs .sponsorship-cost-breakdown {
+  margin: -2px 0 12px;
+}
+.sponsorship-cost-breakdown dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  white-space: normal;
+}
+.sponsorship-discount {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.staff .sponsorship-review .sponsorship-elsewhere {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.sponsorship-choose {
+  margin-block: 24px;
+}
+.staff .sponsorship-review .sponsorship-choose h3,
+.staff .sponsorship-review .sponsorship-choice-title {
+  font-size: 18px;
+  margin: 24px 0 16px;
+}
+.sponsorship-decision-actions,
+.sponsorship-email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sponsorship-secondary {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.sponsorship-secondary > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.sponsorship-secondary > summary svg {
+  flex-shrink: 0;
+}
+.sponsorship-secondary[open] > summary svg {
+  transform: rotate(180deg);
+}
+.sponsorship-secondary .sponsorship-staff-notes,
+.sponsorship-secondary .sponsorship-communication {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 0;
+}
+.sponsorship-message-editor {
+  margin-top: 20px;
+}
+.sponsorship-message-editor label {
+  display: block;
+  margin-bottom: 8px;
+}
+.sponsorship-outgoing-message {
+  margin-block: 24px;
+}
+.sponsorship-outgoing-message > p,
+.sponsorship-communication > p {
+  overflow-wrap: anywhere;
+}
+.sponsorship-outgoing-message > .ui-button[data-variant="link"] {
+  margin-top: 12px;
+}
+.sponsorship-offer-prices {
+  display: grid;
+  gap: 16px;
+}
+.sponsorship-offer-prices label {
+  display: grid;
+  gap: 8px;
+}
+.sponsorship-offer-book h4 {
+  margin: 0 0 8px;
+}
+.sponsorship-offer-book > p {
+  margin: 0 0 12px;
+}
+.sponsorship-offer-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.sponsorship-other-books {
+  margin-block: 20px;
+}
+.sponsorship-existing-offer {
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .sponsorship-book-overview {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .sponsorship-offer-fields {
+    grid-template-columns: 1fr;
+  }
+  .sponsorship-decision-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sponsorship-costs dl > div {
+    gap: 8px;
+  }
+  .sponsorship-line-prices dt,
+  .sponsorship-costs dt {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sponsorship-costs dd {
+    white-space: normal;
+    text-align: right;
+  }
+  .sponsorship-cost-breakdown dd {
+    text-align: left;
+  }
+}

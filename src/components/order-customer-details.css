@@ -1,0 +1,28 @@
+.order-customer-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 16px 0;
+  line-height: 1.5;
+}
+.order-customer-details dt {
+  color: #60636a;
+}
+.order-customer-details dd {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.guide-customer .order-customer-details {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .order-customer-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .order-customer-details dd + dt {
+    margin-top: 10px;
+  }
+}

@@ -1,0 +1,58 @@
+name: Shop checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # Drafts are validated when marked ready for review.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_DB: shop_test
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: test-only
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U shop"
+          --health-interval 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://shop:test-only@localhost:5432/shop_test
+      TEST_DATABASE_URL: postgres://shop:test-only@localhost:5432/shop_test
+      PAYLOAD_SECRET: ci-only-secret-for-isolated-database
+      APP_URL: http://localhost:3210
+      APP_ENV: beta
+      PAYMENT_PROVIDER: mock
+      SMTP_HOST: localhost
+      SMTP_PORT: '1025'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The store photo renderer: its own tests, then a build for the app's render test.
+      - run: pnpm mockups:test
+      - run: pnpm mockups:build
+      - run: pnpm typecheck
+      - run: pnpm test:build
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level=high

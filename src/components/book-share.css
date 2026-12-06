@@ -1,0 +1,283 @@
+.book-share {
+  min-width: 0;
+}
+.book-share h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.book-share h3 {
+  margin: 20px 0 12px;
+}
+.book-share p {
+  line-height: 1.6;
+}
+.book-share label,
+.book-share-label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.book-share-label {
+  margin-bottom: 8px;
+}
+.book-share fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 20px 0;
+}
+.book-share input,
+.book-share textarea {
+  width: 100%;
+  margin: 0;
+}
+.book-share-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.book-share-entry {
+  max-width: var(--staff-content-width);
+  padding: 24px;
+  border: 1px solid #dfe1e5;
+  border-radius: 10px;
+  background: #fff;
+}
+.book-share-entry header p {
+  max-width: 70ch;
+  color: #60636a;
+}
+.book-share-entry header > strong {
+  display: block;
+  padding: 12px 0;
+  color: #215c38;
+}
+.book-share-fields,
+.book-share-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+  align-items: end;
+}
+.book-share-fields label:first-child {
+  grid-column: 1 / -1;
+}
+.book-share-popup {
+  font-family: system-ui, Khmer, sans-serif;
+}
+.book-share-popup small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+.book-share-search-status {
+  padding: 12px;
+  font-size: 14px;
+}
+.book-share small {
+  display: block;
+  color: #60636a;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.book-share-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+.book-share-lines > li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid #dfe1e5;
+}
+.book-share-lines > li > div:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.book-share-lines .quantity-control {
+  flex-shrink: 0;
+}
+.book-share .quantity-value {
+  width: 56px;
+}
+.book-share-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid #dfe1e5;
+  font-variant-numeric: tabular-nums;
+}
+.book-share-report-head {
+  display: flex;
+  align-items: start;
+  gap: 24px;
+  margin: 24px 0;
+}
+.book-share-report-head > div {
+  flex: 1;
+}
+.book-share-report-head p {
+  max-width: 70ch;
+  color: #60636a;
+}
+.book-share-filters {
+  padding: 20px;
+  border: 1px solid #dfe1e5;
+  border-radius: 10px;
+  background: #fff;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.book-share-fields .ui-button,
+.book-share-filters .ui-button {
+  height: 48px;
+}
+.book-share table td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.book-share-book-totals {
+  table-layout: fixed;
+}
+.book-share-book-totals col:first-child {
+  width: 56%;
+}
+.book-share-book-totals col:last-child {
+  width: 20%;
+}
+.book-share .staff-summary .ui-skeleton-text,
+.book-share .staff-summary .ui-skeleton-text > span {
+  font-size: inherit;
+}
+.book-share details {
+  margin: 20px 0;
+}
+.book-share details summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.book-share-history {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+}
+.book-share-history > li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.3fr) minmax(140px, auto);
+  gap: 16px 24px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid #dfe1e5;
+  border-radius: 10px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.book-share-record-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+}
+.book-share-record-head > div {
+  min-width: 0;
+}
+.book-share-record-head strong,
+.book-share-record-head span {
+  display: block;
+}
+.book-share-record-head strong {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.book-share-history .order-books-preview {
+  margin: 0;
+}
+.book-share-record-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+}
+.book-share-record-meta,
+.book-share-record-notes {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.book-share-record-notes {
+  white-space: pre-wrap;
+}
+.book-share-record-head > div > span {
+  margin-top: 4px;
+  color: #60636a;
+}
+.book-share-state {
+  color: #215c38;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.book-share-state[data-state="reversed"] {
+  color: #60636a;
+}
+.book-share-history > li > .ui-button {
+  margin-top: 16px;
+}
+.book-share-confirm {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  margin: 20px 0;
+}
+.book-share-confirm input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+@media (max-width: 1100px) {
+  .book-share-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .book-share-history > li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+  .book-share-record-actions {
+    align-items: flex-start;
+  }
+  .book-share-entry {
+    padding: 16px;
+  }
+  .book-share-fields,
+  .book-share-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .book-share-lines > li {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .book-share-lines > li > div:first-child {
+    flex-basis: 100%;
+  }
+  .book-share-report-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .book-share-record-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .book-share-save .ui-button {
+    width: 100%;
+  }
+}

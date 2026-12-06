@@ -1,0 +1,334 @@
+.settings-workspace {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.settings-navigation {
+  position: sticky;
+  top: calc(var(--staff-chrome-height) + 24px);
+}
+.settings-nav-group {
+  margin-bottom: 24px;
+}
+.settings-nav-group > p {
+  margin: 0 0 8px;
+  padding-inline: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.staff .settings-navigation .ui-button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  margin: 2px 0;
+  gap: 8px;
+  font-size: 14px;
+}
+.staff .settings-navigation [aria-current="page"] {
+  background: color-mix(in srgb, var(--primary) 8%, var(--background));
+  color: var(--foreground);
+  font-weight: 650;
+}
+.settings-unsaved {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.settings-content {
+  container: staff-settings / inline-size;
+  min-width: 0;
+  outline: none;
+}
+.settings-pane[hidden] {
+  display: none;
+}
+:is(
+    .settings-pane,
+    .settings-read-body,
+    .settings-pane > .staff-lazy-section .ui-loading-reveal
+  )
+  > h2,
+:is(
+    .settings-pane,
+    .settings-read-body,
+    .settings-pane > .staff-lazy-section .ui-loading-reveal
+  )
+  > section
+  > h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  line-height: 1.35;
+}
+.settings-pane p {
+  max-width: 70ch;
+}
+:is(
+    .settings-pane,
+    .settings-read-body,
+    .settings-pane > .staff-lazy-section .ui-loading-reveal
+  )
+  > .staff-card,
+.settings-pane .email-settings,
+.settings-pane .ghost-settings,
+.settings-pane .marketing-settings {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  margin: 20px 0 0;
+}
+:is(
+    .settings-pane,
+    .settings-read-body,
+    .settings-pane > .staff-lazy-section .ui-loading-reveal
+  )
+  > :is(.email-settings, .ghost-settings) {
+  margin-top: 0;
+}
+.settings-pane .staff-card {
+  max-width: none;
+}
+.settings-pane .receipt-settings-section {
+  margin-top: 0;
+}
+.settings-pane .receipt-settings-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.75fr);
+  gap: 24px;
+}
+.settings-pane fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin-block: 0 28px;
+}
+.settings-pane legend {
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.settings-pane .staff-card > label:not(.check):not(.radio) {
+  display: grid;
+  gap: 7px;
+  max-width: 620px;
+  margin: 20px 0;
+}
+.settings-pane .staff-card > label > input {
+  margin: 0;
+}
+.settings-pane .check,
+.settings-pane .radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+/* Settings → Tax: one card per way prices handle tax. */
+.settings-pane .tax-mode {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  max-width: 620px;
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.settings-pane .tax-mode:has(input:checked) {
+  border-color: var(--primary);
+  background: #fcf4f0;
+}
+.settings-pane .tax-mode .ui-input {
+  margin: 3px 0 0;
+}
+.settings-pane .tax-mode-copy {
+  display: grid;
+  gap: 4px;
+}
+.settings-pane .tax-mode > span > span {
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.settings-pane .tax-example {
+  display: block;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.settings-pane .tax-change {
+  max-width: 620px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fcf4f0;
+}
+.settings-details {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-top: 16px;
+}
+.settings-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+}
+.settings-details > summary > svg {
+  flex-shrink: 0;
+}
+.settings-details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.settings-details > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.settings-pane .settings-details .marketing-settings {
+  padding: 0;
+  margin: 16px 0 0;
+  border: 0;
+  background: transparent;
+}
+.settings-mobile-navigation {
+  display: none;
+}
+.settings-note {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.settings-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+  margin: 24px 0;
+}
+.settings-status strong {
+  font-size: 16px;
+}
+.settings-status p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.settings-save-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.settings-save-row p {
+  margin: 0;
+}
+.settings-pane [role="alert"] {
+  color: var(--destructive);
+}
+.settings-pane .settings-feedback {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--secondary);
+}
+@media (max-width: 1280px) {
+  .settings-workspace {
+    gap: 24px;
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+}
+@container staff-settings (max-width: 800px) {
+  .settings-pane .receipt-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-pane .receipt-settings-preview {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .settings-workspace {
+    display: block;
+  }
+  .settings-navigation {
+    display: none;
+  }
+  .settings-mobile-navigation {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 24px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  :is(
+      .settings-pane,
+      .settings-read-body,
+      .settings-pane > .staff-lazy-section .ui-loading-reveal
+    )
+    > .staff-card,
+  .settings-pane .email-settings,
+  .settings-pane .ghost-settings {
+    padding: 20px 16px;
+  }
+  .settings-status {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+.payment-option-row {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.payment-option-row .guide-check {
+  margin-top: 12px;
+  min-height: 44px;
+}
+.backup-facts {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.backup-facts div {
+  display: grid;
+  gap: 4px;
+}
+.backup-facts dt {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.backup-facts dd {
+  margin: 0;
+}
+.backup-settings label:not(.radio) {
+  display: grid;
+  gap: 7px;
+  max-width: 620px;
+  margin: 20px 0;
+}
+.backup-history {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.backup-history li {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.backup-history code,
+.backup-facts code {
+  overflow-wrap: anywhere;
+}

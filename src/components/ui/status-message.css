@@ -1,0 +1,64 @@
+.status-surface {
+  --status-bg: #f4f6f5;
+  --status-ink: #27392c;
+  --status-border: #cdd6d0;
+  border: 1px solid var(--status-border);
+  border-radius: 10px;
+  background: var(--status-bg);
+  color: var(--status-ink);
+}
+
+.status-surface[data-tone="success"] {
+  --status-bg: #eaf4ee;
+  --status-ink: #215c38;
+  --status-border: #b9c3bd;
+}
+
+.status-surface:is([data-tone="progress"], [data-tone="warning"]) {
+  --status-bg: #fff1db;
+  --status-ink: #704914;
+  --status-border: #dec8a7;
+}
+
+.status-surface[data-tone="error"] {
+  --status-bg: #fff5f1;
+  --status-ink: #a52d12;
+  --status-border: #efc5ba;
+}
+
+.status-message:empty {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.status-message:not(:empty) {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.status-message.status-surface:not(:empty) {
+  padding: 10px 12px;
+}
+
+.status-icon {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+.status-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.status-heading > .status-icon {
+  margin-block-start: 0.3em;
+}

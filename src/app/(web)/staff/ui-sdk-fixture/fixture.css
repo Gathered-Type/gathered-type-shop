@@ -1,0 +1,39 @@
+@layer components {
+  .sdk-fixture {
+    width: min(100%, 480px);
+    margin-inline: auto;
+    padding: 16px 12px;
+    font-family: system-ui, Khmer, sans-serif;
+  }
+  .sdk-fixture-column {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+    min-width: 0;
+  }
+  .sdk-fixture-column form,
+  .sdk-fixture-native,
+  .sdk-fixture-native form,
+  .sdk-fixture-dialog-body form,
+  .sdk-fixture-dialog-body {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    width: 100%;
+  }
+  .sdk-fixture-column output,
+  .sdk-fixture-native output,
+  .sdk-fixture-dialog-body output {
+    overflow-wrap: anywhere;
+  }
+  .sdk-fixture-rest {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  :is(.sdk-fixture-column, .sdk-fixture-dialog-body)
+    :is(label, .ui-select-field) {
+    display: block;
+    width: 100%;
+  }
+}
