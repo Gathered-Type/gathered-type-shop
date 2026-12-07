@@ -9,13 +9,16 @@ import {
 import { loadCart } from "./selection-store";
 const SelectionContext = createContext<{
   mode: SelectionMode;
+  donationMode: boolean;
   items: CartItem[];
-}>({ mode: defaultStorefrontSettings.selectionMode, items: [] });
+}>({ mode: defaultStorefrontSettings.selectionMode, donationMode: false, items: [] });
 export function SelectionProvider({
   mode,
+  donationMode,
   children,
 }: {
   mode: SelectionMode;
+  donationMode: boolean;
   children: React.ReactNode;
 }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -30,7 +33,7 @@ export function SelectionProvider({
     };
   }, []);
   return (
-    <SelectionContext.Provider value={{ mode, items }}>
+    <SelectionContext.Provider value={{ mode, donationMode, items }}>
       {children}
     </SelectionContext.Provider>
   );

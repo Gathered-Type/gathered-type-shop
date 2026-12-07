@@ -23,6 +23,7 @@ const { pool } = await import("../../src/server/db");
 const a: Actor = { id: "test-manager", role: "manager" };
 const cash: Actor = { id: "test-cashier", role: "cashier" };
 const sampleTax = { mode: "included", rateBps: 1000 };
+const { storefrontSettings } = await import("../../src/server/storefront");
 const seedTax = () =>
   pool.query(
     "INSERT INTO shop.settings(key,data) VALUES('tax',$1) ON CONFLICT(key) DO UPDATE SET data=$1",
@@ -426,6 +427,7 @@ it("validates and audits stock settings while preserving fields from older and c
   await mod.staffOperation(a, "storefront-settings", { selectionMode: "cart" });
   expect(await storefrontSettings()).toEqual({
     selectionMode: "cart",
+    donationMode: false,
     hideOutOfStock: false,
     lowStockThreshold: 25,
     downloadSignup: true,
@@ -445,6 +447,7 @@ it("validates and audits stock settings while preserving fields from older and c
   ]);
   expect(await storefrontSettings()).toEqual({
     selectionMode: "cart",
+    donationMode: false,
     hideOutOfStock: true,
     lowStockThreshold: 0,
     downloadSignup: true,
@@ -1516,5 +1519,104 @@ it("validates the Khmer module, audits changes, preserves older clients and snap
     ).toBe(true);
   } finally {
     await mod.staffOperation(a, "storefront-settings", before);
+  }
+});
+
+it("snapshots donation wording online and offline without changing quotes or retry identity", async () => {
+  const previous = await storefrontSettings();
+  const tax = await mod.taxPolicy();
+  const book = product({ id: "donation-book", sku: "DONATION-BOOK", managed: false });
+  await pool.query("INSERT INTO shop.products(id,sku,data) VALUES($1,$2,$3)", [
+    book.id,
+    book.sku,
+    JSON.stringify(book),
+  ]);
+  const items = [{ productId: book.id, quantity: 1 }];
+  const device = await mod.enroll(cash, "Donation test till");
+  const input = {
+    items,
+    locale: "en",
+    method: "pickup",
+    payment: "person",
+    customer: { name: "Donation test", phone: "+12025550100" },
+    key: randomUUID(),
+  } as const;
+  try {
+    await expect(
+      mod.staffOperation(cash, "storefront-settings", { donationMode: true }),
+    ).rejects.toThrow("Permission");
+    await expect(
+      mod.staffOperation(a, "storefront-settings", { donationMode: "true" }),
+    ).rejects.toThrow("enable donation mode");
+
+    await mod.staffOperation(a, "storefront-settings", { donationMode: false });
+    const regular = await mod.placeOrder(input);
+    expect(regular.order.donation_mode).toBe(false);
+    const oldCatalog = await mod.posCatalog(cash, device);
+    expect(oldCatalog.policy.donationMode).toBe(false);
+
+    await mod.staffOperation(a, "storefront-settings", { donationMode: true });
+    await mod.staffOperation(a, "storefront-settings", { selectionMode: previous.selectionMode });
+    expect((await storefrontSettings()).donationMode).toBe(true);
+    expect(await mod.taxPolicy()).toEqual(tax);
+
+    const donationInput = { ...input, key: randomUUID() };
+    const donation = await mod.placeOrder(donationInput);
+    expect(donation.order.donation_mode).toBe(true);
+    expect(donation.order.quote).toEqual(regular.order.quote);
+    const bank = await mod.placeOrder({
+      ...input,
+      channel: "pos",
+      payment: "payway",
+      key: randomUUID(),
+    }, cash);
+    expect(bank.order.donation_mode).toBe(true);
+
+    const catalog = await mod.posCatalog(cash, device);
+    expect(catalog.policy.donationMode).toBe(true);
+    const sessionId = randomUUID();
+    await mod.staffOperation(cash, "session-open", {
+      id: sessionId,
+      deviceId: device,
+      opening: { USD: 0, KHR: 0 },
+    });
+    const quote = quoteCart(catalog.products, items, "en", "pickup", "pos");
+    const sale: OfflineSale = {
+      schema: 1,
+      eventId: randomUUID(),
+      deviceId: device,
+      catalogId: catalog.id,
+      sessionId,
+      staffId: cash.id,
+      occurredAt: new Date().toISOString(),
+      quote,
+      cash: cashSettlement(quote.total, [{ currency: "USD", amount: quote.total }], catalog.policy.rate),
+      customer: { name: "Guest", phone: "" },
+    };
+
+    await mod.staffOperation(a, "storefront-settings", { donationMode: false });
+    const retry = await mod.placeOrder(donationInput);
+    expect(retry.order.id).toBe(donation.order.id);
+    expect(retry.order.donation_mode).toBe(true);
+    const synced = await mod.importOfflineSale(sale, cash);
+    expect(await mod.importOfflineSale(sale, cash)).toEqual(synced);
+    expect(await mod.getOrder(synced.orderId, undefined, cash)).toMatchObject({
+      quote,
+      donation_mode: true,
+    });
+
+    const legacy = await pool.query(
+      "UPDATE shop.catalogs SET policy = policy - 'donationMode' WHERE id=$1",
+      [oldCatalog.id],
+    );
+    expect(legacy.rowCount).toBe(1);
+    const regularSync = await mod.importOfflineSale({
+      ...sale,
+      eventId: randomUUID(),
+      catalogId: oldCatalog.id,
+    }, cash);
+    expect((await mod.getOrder(regularSync.orderId, undefined, cash)).donation_mode).toBe(false);
+  } finally {
+    await mod.staffOperation(a, "storefront-settings", previous);
   }
 });

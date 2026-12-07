@@ -1,6 +1,7 @@
 {
   "Opening saved POS…": "Abriendo el punto de venta guardado…",
   "Shop POS": "Punto de venta",
+  "Barcode scanned outside the scan box. Check the field you were in and correct it if needed. Then tap the scan box and scan again.": "Se escaneó un código de barras fuera del campo de escaneo. Revisa el campo que estabas usando y corrígelo si hace falta. Luego toca el campo de escaneo y escanea de nuevo.",
   "Sell": "Vender",
   "Orders": "Pedidos",
   "Receipts": "Recibos",
@@ -252,5 +253,22 @@
   "Customer discount": "Descuento para el cliente",
   "Choose a discount and reason to preview the new total.": "Indica el descuento y el motivo para ver el nuevo total.",
   "Order updated.": "Pedido actualizado.",
-  "Payment status checked. Verify payment before handover.": "Estado del pago consultado. Verifica el pago antes de entregar."
+  "Payment status checked. Verify payment before handover.": "Estado del pago consultado. Verifica el pago antes de entregar.",
+  "Take donations": "Recibir donaciones",
+  "Ready to take donations": "Listo para recibir donaciones",
+  "Reconnect to keep taking donations": "Vuelve a conectarte para seguir recibiendo donaciones",
+  "Donation workspace": "Área de donaciones",
+  "Current donation (": "Donación actual (",
+  "Current donation": "Donación actual",
+  "Current donation ·": "Donación actual ·",
+  "Book selection and current donation": "Selección de libros y donación actual",
+  "Scan a book to start a donation.": "Escanea un libro para iniciar una donación.",
+  "Donation total": "Total de la donación",
+  "Donor details": "Datos del donante",
+  "Find a returning donor or add details for this donation. You can leave these blank.": "Busca a un donante habitual o añade datos para esta donación. Puedes dejar los campos en blanco.",
+  "Linked donor:": "Donante vinculado:",
+  "Complete cash donation": "Completar donación en efectivo",
+  "Donation was not completed": "La donación no se completó",
+  "Donation synced to the shop.": "Donación sincronizada con la tienda.",
+  "Donation saved on this device. Sync pending.": "Donación guardada en este dispositivo. Sincronización pendiente."
 }

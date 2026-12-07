@@ -8,19 +8,19 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import { readFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { product } from "../app/fixtures";
 import { cashSettlement } from "../../src/domain/money";
 import {
   disableNativePosOverlays,
   expectPosPopupInViewport,
 } from "./pos-overlays";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
-);
+import {
+  displacedScans,
+  humanKeyDelay,
+  scannerNotice,
+  sendPosScan,
+} from "./pos-scanner";
 const baseURL = browserOrigin;
 const headers = { Origin: new URL(baseURL).origin };
 async function op(r: APIRequestContext, op: string, data: unknown) {
@@ -66,7 +66,7 @@ for (const [name, engine] of [
 ] as const) {
   test(`${name} POS handles existing pickup payments and shipping without losing the sale or replaying offline actions`, async () => {
     test.setTimeout(180000);
-    expect(env.APP_ENV).not.toBe("production");
+    expect(process.env.APP_ENV).not.toBe("production");
     expect(["localhost", "127.0.0.1"]).toContain(new URL(baseURL).hostname);
     const browser = await engine.launch();
     const context = await browser.newContext({
@@ -83,8 +83,8 @@ for (const [name, engine] of [
         await r.post("/api/users/login", {
           headers,
           data: {
-            email: env.BOOTSTRAP_EMAIL,
-            password: env.BOOTSTRAP_PASSWORD,
+            email: process.env.BOOTSTRAP_EMAIL,
+            password: process.env.BOOTSTRAP_PASSWORD,
           },
         })
       ).ok(),
@@ -196,7 +196,7 @@ for (const [name, engine] of [
               url.searchParams.get("q") === value
             );
           }),
-          search.pressSequentially(value),
+          search.pressSequentially(value, { delay: humanKeyDelay }),
         ]);
       }
 
@@ -320,9 +320,33 @@ for (const [name, engine] of [
       });
       await page.setViewportSize({ width: 1024, height: 768 });
 
-      await desk
-        .getByRole("button", { name: "Record payment & pickup", exact: true })
-        .click({ clickCount: 2 });
+      const recordPayment = desk.getByRole("button", {
+        name: "Record payment & pickup",
+        exact: true,
+      });
+      let cashRequests = 0;
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === "/shop-api/pos/orders" &&
+          request.postDataJSON()?.op === "person-paid"
+        ) {
+          cashRequests++;
+        }
+      });
+      await recordPayment.focus();
+      await page.clock.install();
+      const notice = page
+        .getByRole("status")
+        .filter({ hasText: scannerNotice });
+      for (const sequence of displacedScans) {
+        await sendPosScan(page, sequence);
+        await expect(recordPayment).toBeEnabled();
+        await expect(notice).toBeVisible();
+      }
+      expect(cashRequests).toBe(0);
+
+      await recordPayment.click({ clickCount: 2 });
       await expect
         .poll(async () => {
           const o = await readOrder(r, cash);
@@ -347,9 +371,15 @@ for (const [name, engine] of [
           "This was a mistaken status click; the real handover matches the previous status.",
         )
         .check();
-      await desk
-        .getByRole("button", { name: "Undo status change", exact: true })
-        .click();
+      const undo = desk.getByRole("button", {
+        name: "Undo status change",
+        exact: true,
+      });
+      await undo.focus();
+      await sendPosScan(page, { splitAfter: 2 });
+      await expect(undo).toBeEnabled();
+      expect((await readOrder(r, cash)).fulfillment).toBe("collected");
+      await undo.click();
       await expect
         .poll(async () => {
           const o = await readOrder(r, cash);
@@ -424,12 +454,34 @@ for (const [name, engine] of [
       await desk
         .getByRole("button", { name: "Mark picked up", exact: true })
         .click();
-      await desk
-        .getByLabel("All of these books have been handed to the customer.")
-        .check();
-      await desk
-        .getByRole("button", { name: "Confirm handover", exact: true })
-        .click();
+      const confirmation = desk.getByLabel(
+        "All of these books have been handed to the customer.",
+      );
+      await confirmation.check();
+      await confirmation.focus();
+      await sendPosScan(page, { suffix: "Space" });
+      await expect(confirmation).toBeChecked();
+      const handover = desk.getByRole("button", {
+        name: "Confirm handover",
+        exact: true,
+      });
+      let handovers = 0;
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === "/shop-api/pos/orders" &&
+          request.postDataJSON()?.op === "fulfillment"
+        )
+          handovers++;
+      });
+      await handover.focus();
+      for (const sequence of displacedScans) {
+        await sendPosScan(page, sequence);
+        await expect(handover).toBeEnabled();
+        expect(handovers).toBe(0);
+        expect((await readOrder(r, bank)).fulfillment).toBe("unfulfilled");
+      }
+      await handover.click();
       await expect
         .poll(async () => (await readOrder(r, bank)).fulfillment)
         .toBe("collected");
@@ -449,7 +501,11 @@ for (const [name, engine] of [
         desk.getByRole("button", { name: "Continue to packing" }),
       ).toBeDisabled();
       await desk.locator(".order-pick-list input").check();
-      await desk.getByRole("button", { name: "Continue to packing" }).click();
+      const pack = desk.getByRole("button", { name: "Continue to packing" });
+      await pack.focus();
+      await sendPosScan(page, { enterDelay: 400 });
+      await expect(pack).toBeEnabled();
+      await pack.click();
       await desk
         .getByLabel(
           "All books are packed and the recipient details are correct.",
@@ -459,9 +515,15 @@ for (const [name, engine] of [
       await desk
         .getByLabel("The driver or delivery service has taken this parcel.")
         .check();
-      await desk
-        .getByRole("button", { name: "Mark shipped", exact: true })
-        .click();
+      const ship = desk.getByRole("button", {
+        name: "Mark shipped",
+        exact: true,
+      });
+      await ship.focus();
+      await sendPosScan(page, { splitAfter: 6 });
+      await expect(ship).toBeEnabled();
+      expect((await readOrder(r, shipping)).fulfillment).toBe("unfulfilled");
+      await ship.click();
       await expect
         .poll(async () => (await readOrder(r, shipping)).fulfillment)
         .toBe("dispatched");
@@ -524,8 +586,8 @@ for (const [name, engine] of [
         const login = await cleanup.post("/api/users/login", {
           headers,
           data: {
-            email: env.BOOTSTRAP_EMAIL,
-            password: env.BOOTSTRAP_PASSWORD,
+            email: process.env.BOOTSTRAP_EMAIL,
+            password: process.env.BOOTSTRAP_PASSWORD,
           },
         });
         expect(login.ok(), await login.text()).toBe(true);

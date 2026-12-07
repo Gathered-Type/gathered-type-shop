@@ -53,6 +53,30 @@ it("retries a bounded anonymous batch with the same IDs and never serializes ref
     JSON.parse(sessionStorage.getItem("gathered-type-analytics-queue-v1") || "[]"),
   ).toHaveLength(0);
 });
+it("sends events queued while an earlier request is still in flight", async () => {
+  const client = await import("../../src/lib/analytics-client");
+  const first = Promise.withResolvers<Response>();
+  const fetch = vi
+    .fn()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValue(new Response(null, { status: 200 }));
+  vi.stubGlobal("fetch", fetch);
+
+  client.trackAnalytics("page_view");
+  const sending = client.flushAnalytics();
+  vi.stubGlobal("location", { pathname: "/en/checkout", hostname: "shop.test" });
+  client.trackAnalytics("checkout_start");
+  await vi.runOnlyPendingTimersAsync();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  first.resolve(new Response(null, { status: 200 }));
+  await sending;
+  await vi.runOnlyPendingTimersAsync();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetch.mock.calls[1][1].body).events).toEqual([
+    expect.objectContaining({ kind: "checkout_start", page: "checkout" }),
+  ]);
+});
 it("ignores private routes, privacy signals and opt-out without touching cart data", async () => {
   const c = await import("../../src/lib/analytics-client");
   localStorage.setItem("gathered-type-cart-v1", "private durable cart");

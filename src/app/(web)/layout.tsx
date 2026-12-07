@@ -43,7 +43,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang={lang} dir={direction} data-scroll-behavior="smooth">
       <body>
-        <SelectionProvider mode={settings.selectionMode}>
+        <SelectionProvider mode={settings.selectionMode} donationMode={settings.donationMode}>
           <NavigationProgress storefrontLocales={enabledStorefrontLocales().map(({ code }) => code)} />
           <AnalyticsTracker />
           <GoogleTag />

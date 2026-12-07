@@ -8,7 +8,7 @@ const workflow = (page: Page) => page.getByRole("region", { name: "Next order ac
 for (const surface of ["Staff guided orders", "Staff order details", "POS Orders"] as const) {
   test(`${surface} start cash collection in the configured change currency`, async ({ page, request }) => {
     expect(["localhost", "127.0.0.1"]).toContain(new URL(browserOrigin).hostname);
-    expect(process.env.APP_ENV).not.toBe("production");
+    expect(process.env.APP_ENV).toBe("local");
     const login = await request.post("/api/users/login", {
       headers,
       data: { email: process.env.BOOTSTRAP_EMAIL, password: process.env.BOOTSTRAP_PASSWORD },
@@ -20,6 +20,9 @@ for (const surface of ["Staff guided orders", "Staff order details", "POS Orders
       const response = await request.post("/shop-api/operations", { headers, data: { op, data } });
       expect(response.ok(), await response.text()).toBe(true);
     };
+    const staff = await request.get("/shop-api/staff", { headers });
+    expect(staff.ok(), await staff.text()).toBe(true);
+    const { policy } = await staff.json();
     const id = crypto.randomUUID();
     const customer = `Synthetic change ${id.slice(0, 8)}`;
     const book = product({
@@ -35,19 +38,25 @@ for (const surface of ["Staff guided orders", "Staff order details", "POS Orders
     expect(response.ok(), await response.text()).toBe(true);
     const { order } = await response.json();
     try {
-      const staff = await request.get("/shop-api/staff", { headers });
-      expect(staff.ok(), await staff.text()).toBe(true);
-      if ((await staff.json()).policy.changeCurrency !== "KHR") {
-        // Exercise the caller with a non-default policy on a standard test shop.
-        await page.route(/\/shop-api\/(?:staff|pos\/orders)(?:\?|$)/, async (route) => {
-          if (route.request().method() !== "GET") return route.continue();
-          const upstream = await request.get(route.request().url(), { headers });
-          expect(upstream.ok(), await upstream.text()).toBe(true);
-          const state = await upstream.json();
-          await route.fulfill({
-            status: upstream.status(),
-            json: { ...state, policy: { ...state.policy, changeCurrency: "KHR" } },
-          });
+      if (policy.changeCurrency !== "KHR") {
+        // Exercise the real response shape without relying on WebKit's
+        // interception of requests from the service-worker-controlled till.
+        await page.addInitScript(() => {
+          const fetch = window.fetch.bind(window);
+          window.fetch = async (input, options) => {
+            const response = await fetch(input, options);
+            if (!response.ok || !response.url) return response;
+            const path = new URL(response.url).pathname;
+            if (path !== "/shop-api/staff" && path !== "/shop-api/pos/orders")
+              return response;
+            const method = options?.method ?? (input instanceof Request ? input.method : "GET");
+            if (method !== "GET") return response;
+            const state = await response.json();
+            return Response.json({
+              ...state,
+              policy: { ...state.policy, changeCurrency: "KHR" },
+            });
+          };
         });
       }
 

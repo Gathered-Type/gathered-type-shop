@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import brand from "@/domain/brand.json";
 import { isOrderable, listedInShop } from "@/domain/catalog";
+import { donationText } from "@/domain/donation";
 import {
   localizedBookPath,
   matchesTranslatedBook,
@@ -92,11 +93,12 @@ export async function LocalizedStorefront({
   );
 }
 
-function price(product: Product, locale: StorefrontLocale) {
+function price(product: Product, locale: StorefrontLocale, donationMode: boolean) {
   if (product.ebookOnly || product.price === 0) return locale.messages.free;
-  return new Intl.NumberFormat(locale.code, { style: "currency", currency: brand.operations.accountingCurrency }).format(
+  const formatted = new Intl.NumberFormat(locale.code, { style: "currency", currency: brand.operations.accountingCurrency }).format(
     product.price / 100,
   );
+  return donationMode ? `${donationText(locale.channel, locale)("perBook")} · ${formatted}` : formatted;
 }
 
 export async function LocalizedCatalog({ locale, query }: { locale: StorefrontLocale; query: string }) {
@@ -117,7 +119,7 @@ export async function LocalizedCatalog({ locale, query }: { locale: StorefrontLo
     <LocalizedStorefront locale={locale}>
       <section className="localized-shop-intro">
         <h1>{m.headline}</h1>
-        <p>{m.intro}</p>
+        <p>{settings.donationMode ? donationText(channel, locale)("home") : m.intro}</p>
       </section>
       <form action={`/${code}`} role="search" className="localized-shop-search">
         <input
@@ -143,7 +145,7 @@ export async function LocalizedCatalog({ locale, query }: { locale: StorefrontLo
                 ) : null}
                 <bdi lang={title.lang}>{title.text}</bdi>
               </Link>
-              <p>{price(product, locale)}</p>
+              <p>{price(product, locale, settings.donationMode)}</p>
             </li>
           ))}
         </ul>
@@ -163,7 +165,7 @@ async function productFor(locale: StorefrontLocale, slug: string) {
 }
 
 export async function LocalizedProduct({ locale, slug }: { locale: StorefrontLocale; slug: string }) {
-  const found = await productFor(locale, slug);
+  const [found, settings] = await Promise.all([productFor(locale, slug), storefrontSettings()]);
   if (!found) notFound();
   const { code, channel, messages: m } = locale;
   const product = publicProduct({ ...found, ...found.localePolicies?.[channel] });
@@ -187,7 +189,7 @@ export async function LocalizedProduct({ locale, slug }: { locale: StorefrontLoc
             {title.text}
           </h1>
           {product.author ? <p dir="auto">{product.author}</p> : null}
-          <p>{price(product, locale)}</p>
+          <p>{price(product, locale, settings.donationMode)}</p>
           {product.ebookOnly ? (
             <a href={original} hrefLang={channel}>
               {m.access}

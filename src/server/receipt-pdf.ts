@@ -1,5 +1,6 @@
 import brand from "@/server/installation.json";
 import { commerceText } from "@/domain/storefront-localization";
+import { donationText } from "@/domain/donation";
 import { orderDocumentLocale } from "./storefront-localization";
 import PDFDocument from "pdfkit";
 import { create, type Font } from "fontkit";
@@ -10,6 +11,7 @@ import { quoteTaxMode, taxLabel, taxSummary } from "@/domain/tax";
 import { originalReceiptIdentity } from "./receipt-identity";
 import { receiptIdentitySchema,
   receiptDocumentKind,
+  receiptDocumentTitle,
   receiptPaymentMethod, } from "@/domain/receipts";
 export { receiptDocumentKind } from "@/domain/receipts";
 
@@ -54,12 +56,8 @@ export async function receiptPdf(o: Order, orderUrl: string): Promise<Buffer> {
   const language = supported ? candidate : undefined;
   const t = commerceText(o.locale, language);
   const kind = receiptDocumentKind(o);
-  const title =
-    kind === "receipt"
-      ? t("Sales receipt", "បង្កាន់ដៃលក់")
-      : kind === "invoice"
-        ? t("Invoice", "វិក្កយបត្រ")
-        : t("Order summary", "សេចក្តីសង្ខេបការបញ្ជាទិញ");
+  const title = receiptDocumentTitle(kind, o.locale, language, o.donation_mode, o.quote.total);
+  const donation = donationText(o.locale, language);
   const paid = kind === "receipt";
   const doc = new PDFDocument({
     size: "A4",
@@ -305,7 +303,11 @@ export async function receiptPdf(o: Order, orderUrl: string): Promise<Buffer> {
       );
     if (tax && o.quote.shippingTax)
       total(t("Of which delivery tax", "ក្នុងនោះពន្ធដឹកជញ្ជូន"), money(o.quote.shippingTax));
-    total(t("Total (USD)", "សរុប (USD)"), money(o.quote.total), true);
+    total(
+      o.donation_mode && o.quote.total > 0 ? `${donation("total")} (USD)` : t("Total (USD)", "សរុប (USD)"),
+      money(o.quote.total),
+      true,
+    );
     if (o.refunded) {
       total(t("Refunded (USD)", "បានសងប្រាក់វិញ (USD)"), money(o.refunded));
       total(t("Net paid (USD)", "ប្រាក់បានបង់សុទ្ធ (USD)"), money(o.quote.total - o.refunded));

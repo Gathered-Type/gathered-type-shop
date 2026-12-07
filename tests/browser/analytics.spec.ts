@@ -1,4 +1,4 @@
-import brand from "../../src/domain/brand.json";
+import brand from "../../src/domain/brand.json" with { type: "json" };
 import { brandFilename } from "../../src/domain/brand-filename";
 import { browserOrigin } from "./shop-fixture";
 import { test, expect, type APIRequestContext } from "@playwright/test";
@@ -52,12 +52,34 @@ async function report(
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
 }
-async function expectRecordedResource(r: APIRequestContext, productId: string) {
+async function expectRecordedAnalytics(
+  r: APIRequestContext,
+  productId: string,
+  orderId: string,
+) {
   const databaseUrl = new URL(process.env.DATABASE_URL || env.DATABASE_URL);
   if (!["127.0.0.1", "localhost", "[::1]"].includes(databaseUrl.hostname))
     throw Error("The analytics fixture requires a local PostgreSQL database");
   const pool = new Pool({ connectionString: databaseUrl.href, max: 1 });
   try {
+    await expect
+      .poll(async () => {
+        const { rows } = await pool.query<{ event: string }>(
+          `SELECT e.kind || ':' || e.page AS event
+           FROM shop.analytics_order_links l
+           JOIN shop.analytics_events e ON e.visit_id=l.visit_id
+           WHERE l.order_id=$1 ORDER BY event`,
+          [orderId],
+        );
+        return rows.map(({ event }) => event);
+      })
+      .toEqual([
+        "checkout_start:checkout",
+        "download:product",
+        "page_view:checkout",
+        "page_view:product",
+        "selection_add:product",
+      ]);
     // Only move this test book's download to a day outside existing traffic.
     // The report still reads the real click and applies its normal top-ten limit.
     const fixture = await pool.query<{
@@ -365,6 +387,26 @@ test("anonymous storefront visits, selection, downloads and order attribution co
     userAgent: ua,
   });
   await rememberDownloadSignup(context);
+  await context.addInitScript(() => {
+    if (location.pathname !== "/en/checkout") return;
+    // Make the normal upload stall and model a browser that skips its unload
+    // callbacks, so the shop's own navigation must hand off the pending events.
+    document.addEventListener(
+      "visibilitychange",
+      (event) => event.stopImmediatePropagation(),
+      true,
+    );
+    window.addEventListener(
+      "pagehide",
+      (event) => event.stopImmediatePropagation(),
+      true,
+    );
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) =>
+      input === "/analytics-api/events"
+        ? new Promise(() => {})
+        : fetch(input, init);
+  });
   const page = await context.newPage();
   const bodies: string[] = [];
   page.on("request", (r) => {
@@ -425,7 +467,7 @@ test("anonymous storefront visits, selection, downloads and order attribution co
           )!.count,
       )
       .toBeGreaterThan(0);
-    await expectRecordedResource(request, p.id);
+    await expectRecordedAnalytics(request, p.id, orderId);
   } finally {
     await context.close();
     if (orderId) await op(request, "cancel", { orderId });

@@ -49,6 +49,47 @@ export default {
   },
   copy: {
     ...documents,
+    "Order now": "Hacer pedido ahora",
+    "Donation per book": "Donación por libro",
+    "Use standard donation": "Usar la donación habitual",
+    "Donation checkout": "Pedido con donación",
+    "Order your books with a donation. Choose how to receive your books and review the total below.":
+      "Pide tus libros con una donación. Elige cómo recibirlos y revisa el total a continuación.",
+    "Continue to donation": "Continuar a la donación",
+    "Choose your books and quantities, then place an order with a donation.":
+      "Elige los libros y las cantidades, y haz un pedido con una donación.",
+    "Choose pickup or delivery when placing your order.": "Elige recogida o entrega al hacer el pedido.",
+    "Donate now": "Donar ahora",
+    "Donate in person": "Donar en persona",
+    Donation: "Donación",
+    "Donation method": "Forma de donación",
+    "Make your donation securely through ABA PayWay.": "Haz tu donación de forma segura con ABA PayWay.",
+    "Make your donation when collecting your books or as arranged with the shop.":
+      "Haz tu donación al recoger los libros o según lo acordado con la tienda.",
+    "We’ll save your order, then open ABA PayWay to complete your donation.":
+      "Guardaremos tu pedido y abriremos ABA PayWay para completar la donación.",
+    "Donation order summary": "Resumen del pedido con donación",
+    "Book donation subtotal": "Subtotal de la donación por libros",
+    "Donation total": "Total de la donación",
+    "Donation received": "Donación recibida",
+    "Donation pending": "Donación pendiente",
+    "Thank you for your donation": "Gracias por tu donación",
+    "Keep browsing": "Seguir viendo libros",
+    "Donation receipt": "Comprobante de donación",
+    "Order receipt": "Comprobante del pedido",
+    "Donation invoice": "Factura de donación",
+    Donor: "Donante",
+    "Donation per item": "Donación por artículo",
+    "Your donation has been received. Your receipt is attached.":
+      "Hemos recibido tu donación. Adjuntamos el comprobante.",
+    "No payment was required. Your receipt is attached.":
+      "No se requirió ningún pago. Adjuntamos el comprobante.",
+    "Thank you for your donation. Open your order for collection or delivery details.":
+      "Gracias por tu donación. Abre tu pedido para consultar los detalles de recogida o entrega.",
+    "Order received — donation pending": "Pedido recibido. Donación pendiente",
+    "Order books with a donation. Choose office pickup or delivery at checkout.":
+      "Pide libros con una donación. Elige recogida en la oficina o entrega al hacer el pedido.",
+    "Please make your donation with the staff.": "Haz tu donación con el personal de la tienda.",
     [brand.site.copy.checkoutPhone.en]: brand.site.copy.checkoutPhone.es,
     [brand.site.copy.sponsorshipPhone.en]: brand.site.copy.sponsorshipPhone.es,
     "A selected book is now a free eBook. Open it to download, then remove it from this order.":

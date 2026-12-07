@@ -96,7 +96,13 @@
 .staff-sales-report tbody th {
   font-weight: 500;
 }
-.staff-sales-report thead th:first-child,
+.staff-sales-report thead .staff-sort-heading {
+  padding: 0;
+}
+.staff-sales-report .staff-sort-button {
+  padding-inline: 8px;
+}
+.staff-sales-report .staff-sort-heading:first-child .staff-sort-button,
 .staff-sales-report tbody th:not(:has(i)) {
   padding-inline-start: 24px;
 }

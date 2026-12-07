@@ -11,6 +11,7 @@ import { OrderAcknowledgement } from "./order-acknowledgement";
 import { keepUntilPaid, rememberOrder, settlePaid } from "./order-history";
 import { SalesReceipt } from "./sales-receipt";
 import { receiptDocumentKind } from "@/domain/receipts";
+import { donationText } from "@/domain/donation";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -52,11 +53,12 @@ export function Checkout({
   legacyItem?: CartItem;
   pickup: PickupContact;
 }) {
-  const { copy: channelCopy, mode } = useSelection(locale);
+  const { copy: channelCopy, mode, donationMode } = useSelection(locale);
   const copy = display
     ? { ...channelCopy, ...display.messages[mode], ...display.commerce.selection[mode] }
     : channelCopy;
   const text = commerceText(locale, display);
+  const donation = donationText(locale, display);
   const code = display?.code || locale;
   const w = { ...words[locale], ...display?.commerce.words };
   const [items, setItems] = useState<CartItem[]>([]);
@@ -71,6 +73,7 @@ export function Checkout({
   const [requestProduct, setRequestProduct] = useState<string | null>(null);
   const sponsorship = requestsSponsorship(items);
   const requesting = sponsorship || !!requestProduct;
+  const donationCheckout = donationMode && !requesting;
   const key = useRef("");
   const submitting = useRef(false);
   const human = useHumanCheck("checkout", locale);
@@ -223,7 +226,7 @@ export function Checkout({
   }
   if (!ready)
     return (
-      <LoadingRegion label={text("Loading…", "កំពុងផ្ទុក…")} indicator={<CheckoutSkeleton locale={locale} />} />
+      <LoadingRegion label={text("Loading…", "កំពុងផ្ទុក…")} indicator={<CheckoutSkeleton locale={locale} donationMode={donationMode} display={display} />} />
     );
   if (!items.length)
     return (
@@ -241,9 +244,13 @@ export function Checkout({
           <ArrowLeft size={16} />
           {text("Your selected books", "សៀវភៅដែលអ្នកបានជ្រើសរើស")}
         </Link>
-        <h1>{requesting ? text("Request sponsorship", "ស្នើសុំការឧបត្ថម្ភ") : w.checkout}</h1>
+        <h1>
+          {requesting
+            ? text("Request sponsorship", "ស្នើសុំការឧបត្ថម្ភ")
+            : donationCheckout ? donation("checkout") : w.checkout}
+        </h1>
         <p>
-          {text(
+          {donationCheckout ? donation("checkoutIntro") : text(
             "Your details, delivery and a clear order summary.",
             "ព័ត៌មានរបស់អ្នក ការដឹកជញ្ជូន និងសេចក្ដីសង្ខេបការបញ្ជាទិញ។",
           )}
@@ -375,7 +382,9 @@ export function Checkout({
           <fieldset disabled={busy}>
             <legend>
               <WalletCards size={21} />
-              {requesting ? text("Payment after approval", "ការទូទាត់ក្រោយការអនុម័ត") : text("Payment", "ការទូទាត់")}
+              {requesting
+                ? text("Payment after approval", "ការទូទាត់ក្រោយការអនុម័ត")
+                : donationCheckout ? donation("method") : text("Payment", "ការទូទាត់")}
             </legend>
             {requesting ? (
               <div className="review-notice">
@@ -405,7 +414,9 @@ export function Checkout({
                   <span className="payment-option-copy">
                     <strong>{w.payway}</strong>
                     <small>
-                      {text("Pay securely through ABA PayWay.", "បង់ប្រាក់ដោយសុវត្ថិភាពតាម ABA PayWay។")}
+                      {donationCheckout
+                        ? donation("bankHelp")
+                        : text("Pay securely through ABA PayWay.", "បង់ប្រាក់ដោយសុវត្ថិភាពតាម ABA PayWay។")}
                     </small>
                   </span>
                   {brand.site.paymentImage && (
@@ -420,9 +431,9 @@ export function Checkout({
                     onChange={() => setPayment("person")}
                   />
                   <span className="payment-option-copy">
-                    <strong>{w.person}</strong>
+                    <strong>{donationCheckout ? donation("donateInPerson") : w.person}</strong>
                     <small>
-                      {text(
+                      {donationCheckout ? donation("inPersonHelp") : text(
                         "Pay when collecting your books or as arranged with the shop.",
                         "បង់ប្រាក់ពេលមកយកសៀវភៅ ឬតាមការរៀបចំជាមួយហាង។",
                       )}
@@ -448,8 +459,8 @@ export function Checkout({
                 : quote?.total === 0
                   ? text("Confirm free order", "បញ្ជាក់ការបញ្ជាទិញឥតគិតថ្លៃ")
                   : payment === "payway"
-                    ? w.payNow
-                    : w.place}
+                    ? (donationCheckout ? donation("donateNow") : w.payNow)
+                    : (donationCheckout ? donation("orderNow") : w.place)}
           </Button>
           {requestProduct ? (
             <p className="checkout-next-note" role="status">
@@ -461,7 +472,7 @@ export function Checkout({
           ) : null}
           {!requesting && payment === "payway" && quote?.total ? (
             <p className="checkout-next-note">
-              {text(
+              {donationCheckout ? donation("bankNext") : text(
                 "Your order is saved first, then ABA PayWay opens to complete payment.",
                 "យើងនឹងបង្កើតការបញ្ជាទិញសិន។ បន្ទាប់មក ABA PayWay នឹងបើកឡើង ដើម្បីបញ្ចប់ការទូទាត់។",
               )}
@@ -471,7 +482,7 @@ export function Checkout({
         <aside className={`order-summary ${summaryOpen ? "is-open" : ""}`}>
           <h2>
             <ShoppingBag size={23} />
-            {text("Order summary", "សេចក្ដីសង្ខេបការបញ្ជាទិញ")}
+            {donationCheckout ? donation("summary") : text("Order summary", "សេចក្ដីសង្ខេបការបញ្ជាទិញ")}
           </h2>
           <Button
             variant="ghost"
@@ -524,6 +535,8 @@ export function Checkout({
                         item={item}
                         product={p}
                         locale={locale}
+                        display={display}
+                        donationMode={donationMode}
                         disabled={busy}
                         onRequest={() => {
                           setRequestProduct(item.productId);
@@ -556,7 +569,7 @@ export function Checkout({
                 )}
               </p>
             ) : quote ? (
-              <Totals quote={quote} locale={locale} display={display} />
+              <Totals quote={quote} locale={locale} display={display} donationMode={donationCheckout} />
             ) : null}
             {pendingQuote ? <LoadingWait label={text("Calculating…", "កំពុងគណនា…")} /> : null}
           </div>
@@ -569,18 +582,21 @@ export function Totals({
   quote: q,
   locale,
   display,
+  donationMode = false,
 }: {
   quote: Quote;
   locale: Locale;
   display?: CommerceLocale;
+  donationMode?: boolean;
 }) {
   const text = commerceText(locale, display);
   const w = { ...words[locale], ...display?.commerce.words };
+  const donation = donationText(locale, display);
   const tax = taxLabel(q);
   return (
     <dl className="totals">
       <div>
-        <dt>{text("Books", "សៀវភៅ")}</dt>
+        <dt>{donationMode ? donation("booksSubtotal") : text("Books", "សៀវភៅ")}</dt>
         <dd>{formatMoney(q.subtotal)}</dd>
       </div>
       {q.discount ? (
@@ -603,7 +619,7 @@ export function Totals({
         <dt>
           {q.requiresSponsorship
             ? text("Requested total · subject to approval", "សរុបដែលស្នើ · រង់ចាំការអនុម័ត")
-            : w.total}
+            : donationMode ? donation("total") : w.total}
         </dt>
         <dd>{formatMoney(q.total)}</dd>
       </div>
@@ -625,6 +641,8 @@ export function OrderStatus({
   const text = commerceText(locale, display);
   const code = display?.code || locale;
   const [order, setOrder] = useState<Order | null>(null);
+  const donationMode = order?.donation_mode === true;
+  const donation = donationText(locale, display);
   const [error, setError] = useState("");
   const [payment, setPayment] = useState<any>(null);
   const [paywayOpen, setPaywayOpen] = useState(false);
@@ -833,9 +851,9 @@ export function OrderStatus({
             <p>
               <strong>
                 {order.payment === "confirmed"
-                  ? w.paid
+                  ? (donationMode && order.quote.total > 0 ? donation("received") : w.paid)
                   : order.payment === "unpaid"
-                    ? w.unpaid
+                    ? (donationMode && !order.sponsorship ? donation("pending") : w.unpaid)
                     : text(paymentLabel(order.payment, "en"), paymentLabel(order.payment, "km"))}
               </strong>{" "}
               · {text(fulfillmentLabel(order.fulfillment, "en"), fulfillmentLabel(order.fulfillment, "km"))}
@@ -903,6 +921,7 @@ export function OrderStatus({
             </p>
             <SalesReceipt
               identity={order.receipt}
+              donationMode={donationMode}
               reference={order.reference}
               date={order.created_at}
               customer={order.customer}
@@ -930,7 +949,7 @@ export function OrderStatus({
               </div>
             ))}
           </div>
-          <Totals quote={order.quote} locale={locale} display={display} />
+          <Totals quote={order.quote} locale={locale} display={display} donationMode={donationMode && !order.sponsorship} />
           {order.exception ? <p role="alert">{order.exception}</p> : null}
           <div className="no-print actions">
             {order.channel === "pos" && order.payment === "confirmed" && order.fulfillment !== "collected" ? (
@@ -957,7 +976,7 @@ export function OrderStatus({
             order.state !== "cancelled" &&
             ["unpaid", "pending"].includes(order.payment) ? (
               <Button variant="default" className="button" disabled={busy} onClick={start}>
-                {w.payNow}
+                {donationMode ? donation("donateNow") : w.payNow}
               </Button>
             ) : null}
             <Button variant="secondary" className="secondary" disabled={busy} onClick={() => refresh(true)}>
@@ -1015,7 +1034,7 @@ export function OrderStatus({
           ) : null}
           <p>{w.support}</p>
           <Link className="no-print" href={`/${code}`}>
-            {w.continue}
+            {donationMode ? donation("browse") : w.continue}
           </Link>
         </>
       ) : !error ? (

@@ -1,5 +1,8 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
 import { prepareSite } from "./tools/prepare-site.mjs";
 import { defineConfig } from "@playwright/test";
+if (existsSync(".env")) loadEnvFile();
 prepareSite(process.cwd());
 export default defineConfig({
   testDir: "tests/browser",

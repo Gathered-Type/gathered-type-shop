@@ -1,6 +1,7 @@
 import brand from "@/domain/brand.json";
 import { ArrowUpRight } from "lucide-react";
 import { describeTaxPolicy, type TaxPolicy } from "@/domain/tax";
+import { StaffSortHeaderSkeleton } from "./staff-sort";
 import { Button } from "./ui/button";
 import { SkeletonDataTable, SkeletonText } from "./ui/loading";
 import "./sales-report.css";
@@ -116,6 +117,9 @@ export function SalesReportSkeleton({
             rowHeading
             label="Exact payment method totals"
             columns={paymentColumns}
+            renderHeader={(heading) => (
+              <StaffSortHeaderSkeleton key={heading} label={heading} />
+            )}
           />
         </section>
         <section className="sales-report-panel sales-report-cash">
@@ -138,7 +142,9 @@ export function SalesReportSkeleton({
             </div>
             <div>
               <dt>
-                <SkeletonText>{brand.operations.alternateCashLabel}</SkeletonText>
+                <SkeletonText>
+                  {brand.operations.alternateCashLabel}
+                </SkeletonText>
               </dt>
               <dd>
                 <SkeletonText>100,000 ៛</SkeletonText>

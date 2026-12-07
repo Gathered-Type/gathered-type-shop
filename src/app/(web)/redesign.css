@@ -337,6 +337,7 @@ button:focus-visible {
   gap: 36px 24px;
 }
 .book {
+  container-type: inline-size;
   animation: none;
   display: flex;
   flex-direction: column;
@@ -427,13 +428,11 @@ button:focus-visible {
   border-radius: 6px;
 }
 .book-meta {
-  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 1fr auto;
-  gap: 6px 12px;
+  grid-template-columns: minmax(0, 1fr) fit-content(65%);
+  gap: 6px 8px;
   align-items: center;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 0;
   min-width: 0;
 }
@@ -443,7 +442,7 @@ button:focus-visible {
   min-width: 0;
   margin: 0;
   font-size: 16px;
-  font-weight: 550;
+  font-weight: 650;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -453,19 +452,45 @@ button:focus-visible {
 .book-meta h3 a {
   font: inherit;
 }
-.book-meta > span {
+.book-price {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px 6px;
   margin: 0;
-  color: #60636a;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
+.book-price > span {
+  color: inherit;
+  font-size: inherit;
+}
+.book-price strong {
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
 .book-meta .catalog-buy {
-  padding: 8px 12px;
-  height: 44px;
-  min-height: 44px;
-  font-size: 13px;
+  --catalog-action-hover: color-mix(in srgb, var(--ui-accent) 92%, var(--accent-foreground));
+  justify-self: end;
   margin: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 220px) {
+  .book-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .book-price {
+    flex-flow: row wrap;
+    align-items: baseline;
+  }
+  .book-meta .catalog-buy {
+    justify-self: start;
+  }
 }
 .catalog-loading {
   display: grid;
@@ -744,16 +769,10 @@ footer > p {
     gap: 28px 16px;
   }
   .book-meta {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto;
-    gap: 6px;
+    margin-top: 10px;
   }
   .book-meta h3 {
     font-size: 15px;
-  }
-  .book-meta .catalog-buy {
-    width: 100%;
-    margin-top: 4px;
   }
   .book .selection-toggle {
     top: 6px;

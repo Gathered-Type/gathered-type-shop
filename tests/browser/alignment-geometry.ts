@@ -150,6 +150,19 @@ export async function measureAlignment(
         for (const shelf of all(".books")) {
           const cards = all(":scope > .book", shelf);
           for (const [index, card] of cards.entries()) {
+            const meta = card.querySelector(".book-meta");
+            const title = meta?.querySelector("h3");
+            const price = meta?.querySelector(".book-price");
+            const action = meta?.querySelector(".catalog-buy");
+            if (meta && title && price && action) {
+              const gap = parseFloat(getComputedStyle(meta).rowGap);
+              edge(
+                "book price or action follows its title",
+                card,
+                Math.min(box(price).top, box(action).top),
+                box(title).bottom + gap,
+              );
+            }
             const first = cards
               .slice(0, index)
               .find((other) => same(box(card).top, box(other).top));
@@ -158,8 +171,6 @@ export async function measureAlignment(
             for (const [selector, coordinate] of [
               [".book-cover", "height"],
               [".book-meta h3", "top"],
-              [".book-meta > span", "bottom"],
-              [".catalog-buy", "bottom"],
             ] as const) {
               const left = first.querySelector(selector);
               const next = card.querySelector(selector);

@@ -3,10 +3,14 @@ import { Button } from "@/components/ui/button";
 import type { CartItem, Product, Locale } from "@/domain/types";
 import { formatMoney } from "@/domain/money";
 import { sponsorshipEligible } from "@/domain/sponsorship";
+import { donationText } from "@/domain/donation";
+import type { CommerceLocale } from "@/domain/storefront-localization";
 export function SelectedPrice({
   item,
   product: p,
   locale,
+  display,
+  donationMode = false,
   onChange,
   onRequest,
   disabled = false,
@@ -14,12 +18,15 @@ export function SelectedPrice({
   item: CartItem;
   product: Product;
   locale: Locale;
+  display?: CommerceLocale;
+  donationMode?: boolean;
   onChange: (item: CartItem) => void;
   onRequest: () => void;
   disabled?: boolean;
 }) {
   const km = locale === "km",
     eligible = sponsorshipEligible(p);
+  const donation = donationText(locale, display);
   return (
     <div className="selected-price">
       <p>
@@ -27,7 +34,9 @@ export function SelectedPrice({
           ? km
             ? "តម្លៃដែលបានស្នើ"
             : "Requested price"
-          : km
+          : donationMode
+            ? donation("perBook")
+            : km
             ? "តម្លៃក្នុងមួយក្បាល"
             : "Price per copy"}
         : <strong>{formatMoney(item.chosenPrice ?? p.price)}</strong>
@@ -66,7 +75,7 @@ export function SelectedPrice({
             onChange({ productId: item.productId, quantity: item.quantity })
           }
         >
-          {km ? "ប្រើតម្លៃធម្មតា" : "Use regular price"} ({formatMoney(p.price)}
+          {donationMode ? donation("regularAmount") : km ? "ប្រើតម្លៃធម្មតា" : "Use regular price"} ({formatMoney(p.price)}
           )
         </Button>
       ) : null}

@@ -62,6 +62,7 @@ export function StaffReceipt({ id }: { id: string }) {
       ) : (
         <SalesReceipt
           identity={order.receipt}
+          donationMode={order.donation_mode}
           reference={order.reference}
           date={order.created_at}
           customer={order.customer}

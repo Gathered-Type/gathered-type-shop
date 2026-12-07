@@ -1,5 +1,9 @@
 import { brandFilename } from "../../src/domain/brand-filename";
-import { bookShareStoragePrefix, browserOrigin } from "./shop-fixture";
+import {
+  bookShareStoragePrefix,
+  browserOrigin,
+  testBrand,
+} from "./shop-fixture";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
 import { product } from "../app/fixtures";
@@ -12,6 +16,12 @@ const env = Object.fromEntries(
       return [s.slice(0, i), s.slice(i + 1)];
     }),
 );
+const installationDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: testBrand.operations.timeZone,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 const baseURL = browserOrigin;
 const headers = { Origin: new URL(baseURL).origin };
 async function login(request: APIRequestContext) {
@@ -372,9 +382,7 @@ test("API enforces anonymous, cashier and reader boundaries and rejects price/st
     }
     const payload = {
       key: crypto.randomUUID(),
-      givenOn: new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Etc/GMT-7",
-      }).format(new Date()),
+      givenOn: installationDay.format(new Date()),
       recipient: "Synthetic restricted recipient",
       reference: crypto.randomUUID(),
       items: [{ productId: p.id, quantity: 1 }],
@@ -610,6 +618,16 @@ test("keeps the installation date and draft, then hands minimized Undo to a guar
 }) => {
   await login(page.request);
   const book = await fixture(page.request, "dialog");
+  const clock = new Date("2026-11-30T17:05:00Z");
+  const initialDay = installationDay.format(clock);
+  const selectedDay = `${initialDay.slice(0, 7)}-02`;
+  const monthDate = new Date(`${initialDay}T00:00:00Z`);
+  const month = new Intl.DateTimeFormat("en", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(monthDate);
+  const week = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const weekStart = testBrand.operations.weekStartsOn;
   let reverseStarted = false;
   const allowReverse = Promise.withResolvers<void>();
   const review = process.env.STAFF_SDK_REVIEW;
@@ -617,7 +635,7 @@ test("keeps the installation date and draft, then hands minimized Undo to a guar
   page.setDefaultTimeout(8000);
   try {
     await page.setViewportSize({ width, height: 680 });
-    await page.clock.setFixedTime(new Date("2026-11-30T17:05:00Z"));
+    await page.clock.setFixedTime(clock);
     await page.goto("/staff");
     await expect(
       page.getByRole("heading", { name: "Dashboard", exact: true }),
@@ -634,26 +652,25 @@ test("keeps the installation date and draft, then hands minimized Undo to a guar
       .click();
 
     const date = page.getByRole("button", { name: "Date given", exact: true });
-    await expect(date).toHaveText("2026-12-01");
+    await expect(date).toHaveText(initialDay);
     await date.click();
-    const grid = page.getByRole("grid", { name: "December 2026" });
+    const grid = page.getByRole("grid", {
+      name: `${month} ${monthDate.getUTCFullYear()}`,
+    });
     await expect(grid).toBeVisible();
     await expect(grid.getByRole("columnheader")).toHaveText([
-      "Su",
-      "Mo",
-      "Tu",
-      "We",
-      "Th",
-      "Fr",
-      "Sa",
+      ...week.slice(weekStart),
+      ...week.slice(0, weekStart),
     ]);
     if (review)
       await page.screenshot({
         path: `${review}/date-field-${width}.png`,
         animations: "disabled",
       });
-    await grid.getByRole("button", { name: /December 2nd,/ }).click();
-    await expect(date).toHaveText("2026-12-02");
+    await grid
+      .getByRole("button", { name: new RegExp(`${month} 2nd,`) })
+      .click();
+    await expect(date).toHaveText(selectedDay);
 
     const recipient = page.getByLabel("Recipient ministry / organization");
     await recipient.fill("Synthetic overlay recipient");
@@ -690,13 +707,13 @@ test("keeps the installation date and draft, then hands minimized Undo to a guar
     await expect(confirmation).toBeHidden();
     await expect(discard).toBeFocused();
     await expect(recipient).toHaveValue("Synthetic overlay recipient");
-    await expect(date).toHaveText("2026-12-02");
+    await expect(date).toHaveText(selectedDay);
     await expect(quantity).toHaveValue("1");
 
     await page.route("**/shop-api/book-share", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       const data = route.request().postDataJSON();
-      expect(data.givenOn).toBe("2026-12-02");
+      expect(data.givenOn).toBe(selectedDay);
       expect(data.items).toEqual([{ productId: book.id, quantity: 1 }]);
       await route.fulfill({ json: { id: data.key, status: "recorded" } });
     });

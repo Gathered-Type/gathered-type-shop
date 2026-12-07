@@ -54,6 +54,15 @@
   .connection.offline {
     background: #fff1db;
   }
+  .pos-scanner-notice:not(:empty) {
+    position: fixed;
+    inset-block-start: max(1rem, env(safe-area-inset-top));
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    z-index: 60;
+    max-inline-size: min(28rem, calc(100vw - 2rem));
+    margin: 0;
+    pointer-events: none;
+  }
   .sell-grid {
     min-width: 0;
     margin: 0;

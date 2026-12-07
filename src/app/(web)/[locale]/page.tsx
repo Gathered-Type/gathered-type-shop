@@ -4,6 +4,7 @@ import { LocalizedCatalog, localizedMetadata } from "@/components/localized-stor
 import { catalogSearchWords } from "@/domain/search";
 import { localeForHost } from "@/server/storefront-urls";
 import { storefrontSettings } from "@/server/storefront";
+import { donationText } from "@/domain/donation";
 import { listedInShop } from "@/domain/catalog";
 import { selectionPath } from "@/domain/storefront";
 import { featuredBooks } from "@/server/book-images";
@@ -89,7 +90,7 @@ export default async function Home({
           <h2>{locale === "en" ? "Books, your way" : "សៀវភៅសម្រាប់អ្នក"}</h2>
           <div>
             <p>
-              {locale === "en"
+              {settings.donationMode ? donationText(locale)("home") : locale === "en"
                 ? brand.site.copy.welcome.en
                 : "ជ្រើសរើសសៀវភៅ មកយកនៅការិយាល័យ ឬរៀបចំការដឹកជញ្ជូន។"}
             </p>

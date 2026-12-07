@@ -18,6 +18,7 @@ type StatusOrder = Pick<
   | "quote"
   | "sponsorship"
   | "exception"
+  | "donation_mode"
 >;
 export function orderAcknowledgement(
   order: StatusOrder,
@@ -152,18 +153,31 @@ export function orderAcknowledgement(
     next: "",
     showPickupLocation: false,
   };
+  if (order.donation_mode && !free && paid)
+    result.title = text("Thank you for your donation", "សូមអរគុណសម្រាប់ការបរិច្ចាគរបស់អ្នក");
+  if (order.donation_mode && !paid && !bank && counter)
+    result.message = text(
+      "Please make your donation with the staff.",
+      "សូមផ្តល់ប្រាក់បរិច្ចាគជូនបុគ្គលិក។",
+    );
   if (order.quote.requiresShipping === false) {
     result.next = text(
       "No physical collection or delivery is needed. Contact the shop if you need help with your order.",
       "មិនត្រូវការមកយក ឬដឹកជញ្ជូនសៀវភៅទេ។ សូមទាក់ទងហាង ប្រសិនបើអ្នកត្រូវការជំនួយអំពីការបញ្ជាទិញ។",
     );
   } else if (order.fulfillment === "collected") {
-    result.next = text(
+    result.next = order.donation_mode ? text(
+      "Your books have been collected.",
+      "សៀវភៅរបស់អ្នកត្រូវបានមកយករួចហើយ។",
+    ) : text(
       `Your books have been collected. Thank you for shopping with ${brand.site.thanksName.en || brand.shortName}.`,
       `សៀវភៅរបស់អ្នកត្រូវបានមកយករួចហើយ។ សូមអរគុណដែលបានទិញពី ${brand.site.thanksName.km || brand.name.km}។`,
     );
   } else if (order.fulfillment === "delivered") {
-    result.next = text(
+    result.next = order.donation_mode ? text(
+      "Your books have been delivered.",
+      "សៀវភៅរបស់អ្នកត្រូវបានដឹកជញ្ជូនរួចហើយ។",
+    ) : text(
       `Your books have been delivered. Thank you for shopping with ${brand.site.thanksName.en || brand.shortName}.`,
       `សៀវភៅរបស់អ្នកត្រូវបានដឹកជញ្ជូនរួចហើយ។ សូមអរគុណដែលបានទិញពី ${brand.site.thanksName.km || brand.name.km}។`,
     );

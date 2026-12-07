@@ -2,6 +2,7 @@ import type { Locale } from "./types";
 export type SelectionMode = "favorites" | "cart";
 export type StorefrontSettings = {
   selectionMode: SelectionMode;
+  donationMode: boolean;
   hideOutOfStock: boolean;
   lowStockThreshold: number;
   /** Ask for a name plus phone or email before free eBook/audio downloads. */
@@ -11,6 +12,7 @@ export type StorefrontSettings = {
 };
 export const defaultStorefrontSettings: StorefrontSettings = {
   selectionMode: "favorites",
+  donationMode: false,
   hideOutOfStock: true,
   lowStockThreshold: 100,
   downloadSignup: true,
@@ -21,6 +23,7 @@ export function normalizeStorefrontSettings(
 ): StorefrontSettings {
   const threshold = data.lowStockThreshold;
   return {
+    donationMode: data.donationMode === true,
     selectionMode:
       data.selectionMode === "cart"
         ? "cart"

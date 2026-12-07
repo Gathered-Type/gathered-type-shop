@@ -197,7 +197,14 @@ test("staff mark a book as eBook-only; both shops offer PDF/audio and share the 
       await expect(card.getByRole("button", { name: /Buy|ទិញ/ })).toHaveCount(
         0,
       );
-      await expect(card.locator(".catalog-buy")).toHaveAttribute(
+      await expect(card.locator(".book-price")).toHaveText(
+        locale === "en" ? "Free eBook" : "សៀវភៅអេឡិចត្រូនិកឥតគិតថ្លៃ",
+      );
+      const download = card.getByRole("link", {
+        name: locale === "en" ? "Get eBook" : "ទាញយកសៀវភៅ",
+        exact: true,
+      });
+      await expect(download).toHaveAttribute(
         "href",
         `/${locale}/product/${p.slug[locale]}`,
       );

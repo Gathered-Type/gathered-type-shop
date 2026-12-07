@@ -35,7 +35,7 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
   const queries: URLSearchParams[] = [];
   let fail = false;
   let mode: "paid" | "empty" | "free" | "cents" = "paid";
-  await page.route("**/shop-api/staff?*", async (r) => {
+  await page.route((url) => url.pathname === "/shop-api/staff", async (r) => {
     const params = new URL(r.request().url()).searchParams;
     queries.push(params);
     if (fail)
@@ -43,6 +43,18 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
         status: 503,
         json: { error: "Synthetic reporting outage" },
       });
+    if (!params.has("from") && !params.has("to") && !params.has("channel")) {
+      return r.fulfill({
+        json: {
+          ...base,
+          orders: [],
+          orderSummary: { count: 1010, net: 200000, tax: 0, exceptions: 0 },
+          paymentTotals: [],
+          tenderTotals: { USD: 0, KHR: 0 },
+          refunds: [],
+        },
+      });
+    }
     const net = mode === "cents" ? 25 : mode === "paid" ? 123456 : 0;
     return r.fulfill({
       json: {
@@ -69,20 +81,6 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
                   { method: "free", count: 2, net: 0 },
                 ],
         tenderTotals: { USD: 8000, KHR: -14350 },
-        refunds: [],
-      },
-    });
-  });
-  // The explicit all-date request has no query string.
-  await page.route("**/shop-api/staff", async (r) => {
-    queries.push(new URLSearchParams());
-    return r.fulfill({
-      json: {
-        ...base,
-        orders: [],
-        orderSummary: { count: 1010, net: 200000, tax: 0, exceptions: 0 },
-        paymentTotals: [],
-        tenderTotals: { USD: 0, KHR: 0 },
         refunds: [],
       },
     });
@@ -246,6 +244,9 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
   await expect(page.locator(".sales-report-totals")).toContainText("1,010");
+  expect(queries.at(-1)?.has("from")).toBe(false);
+  expect(queries.at(-1)?.has("to")).toBe(false);
+  expect(queries.at(-1)?.has("channel")).toBe(false);
   await page.getByRole("button", { name: "Past 30 days", exact: true }).click();
   await expect.poll(() => queries.at(-1)?.get("from")).toBe(dates.from);
   await expect(page.locator(".sales-report-totals")).toContainText("78");

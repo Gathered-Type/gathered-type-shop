@@ -1,6 +1,10 @@
 "use client";
 import brand from "@/domain/brand.json";
-import { StaffSort, useStaffSortHeaders } from "./staff-sort";
+import {
+  StaffSort,
+  StaffSortHeaderSkeleton,
+  useStaffSortHeaders,
+} from "./staff-sort";
 import { customerSortFields } from "@/domain/list-sorting";
 import { SkeletonText } from "./ui/loading";
 import { useStaffConfirmation } from "./staff-dialog";
@@ -74,9 +78,10 @@ function CustomerTableHead({
                 "Paid after refunds": "paid",
               } as Record<string, string>
             )[column];
-            return header && key ? (
-              header(key, column)
-            ) : (
+            if (key && header) return header(key, column);
+            if (key && loading)
+              return <StaffSortHeaderSkeleton key={column} label={column} />;
+            return (
               <th key={column}>
                 {loading ? <SkeletonText>{column}</SkeletonText> : column}
               </th>

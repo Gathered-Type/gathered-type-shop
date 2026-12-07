@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { watchLoadingMotion } from "./ui/loading-motion";
 
-const eventName = `${brand.site.namespace}:navigation`;
+export const storefrontNavigationEvent = `${brand.site.namespace}:navigation`;
 const ceiling = 8_000;
 const fadeTime = 320;
 
@@ -28,7 +28,7 @@ function destination(href: string) {
 
 /** Call immediately before an existing router push, replace or location assignment. */
 export function startStorefrontNavigation(href: string) {
-  if (destination(href)) window.dispatchEvent(new Event(eventName));
+  if (destination(href)) window.dispatchEvent(new Event(storefrontNavigationEvent));
 }
 
 type StorefrontLinkProps = Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & { href: string };
@@ -105,14 +105,14 @@ export function NavigationProgress({ storefrontLocales = [] }: { storefrontLocal
       if (routeKey(new URL(window.location.href)) !== browserRoute.current) start();
     };
     finish.current = complete;
-    window.addEventListener(eventName, start);
+    window.addEventListener(storefrontNavigationEvent, start);
     window.addEventListener("click", click);
     window.addEventListener("popstate", pop);
     window.addEventListener("pageshow", reset);
     return () => {
       finish.current = undefined;
       reset();
-      window.removeEventListener(eventName, start);
+      window.removeEventListener(storefrontNavigationEvent, start);
       window.removeEventListener("click", click);
       window.removeEventListener("popstate", pop);
       window.removeEventListener("pageshow", reset);

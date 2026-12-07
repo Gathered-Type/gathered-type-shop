@@ -39,6 +39,10 @@ export default {
   Pages: "Páginas",
   Staff: "Personal",
   Settings: "Configuración",
+  Ordering: "Pedidos",
+  "Donation mode": "Modo de donación",
+  "Use donation wording for new orders, including checkout, the POS, and receipts. Prices and tax follow their own settings. Refresh the POS catalog to apply this change on a prepared till.":
+    "Usa textos de donación en los pedidos nuevos, en el punto de venta y en los comprobantes. Los precios y los impuestos se configuran por separado. Actualiza el catálogo del punto de venta para aplicar el cambio en una caja preparada.",
   "Open POS": "Abrir punto de venta",
   Account: "Cuenta",
   "Change password": "Cambiar contraseña",

@@ -66,6 +66,7 @@ import {
   saveForReload,
 } from "./storage";
 import { quoteDraft } from "./quote";
+import { protectTillKeyboard } from "./scanner-keyboard";
 import { claimWorkspace } from "./workspace";
 import { cacheCovers, ensureOfflineShell, type CoverProgress } from "./pwa";
 import {
@@ -106,7 +107,7 @@ function App() {
     [queue, setQueue] = useState<any[]>([]),
     [held, setHeld] = useState<any[]>([]),
     [receipt, setReceipt] = useState<
-      (OfflineSale & { receipt?: ReceiptIdentity }) | null
+      (OfflineSale & { receipt?: ReceiptIdentity; donationMode?: boolean }) | null
     >(null),
     [usd, setUsd] = useState(""),
     [khr, setKhr] = useState(""),
@@ -130,7 +131,22 @@ function App() {
   const [restoring, setRestoring] = useState(false);
   const [restored, setRestored] = useState("");
   const tillManagement = snapshot?.policy.tillManagementEnabled === true;
+  const donationMode = snapshot?.policy.donationMode === true;
+  const saleText = (sale: string, donation: string) => t(donationMode ? donation : sale);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [scannerNotice, setScannerNotice] = useState(0);
+  useEffect(() => {
+    let dismiss: ReturnType<typeof setTimeout> | undefined;
+    const stop = protectTillKeyboard(() => {
+      setScannerNotice((notice) => notice + 1);
+      clearTimeout(dismiss);
+      dismiss = setTimeout(() => setScannerNotice(0), 6000);
+    });
+    return () => {
+      stop();
+      clearTimeout(dismiss);
+    };
+  }, []);
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [openingUsd, setOpeningUsd] = useState("0"),
@@ -750,8 +766,10 @@ function App() {
           organization: savedCustomer?.organization || "",
         },
       };
-      await commitSale(sale, savedCatalog.policy.receipt, workspace.current);
-      setReceipt({ ...sale, receipt: savedCatalog.policy.receipt });
+      const receipt = savedCatalog.policy.receipt;
+      const donationMode = savedCatalog.policy.donationMode === true;
+      await commitSale(sale, receipt, workspace.current, donationMode);
+      setReceipt({ ...sale, receipt, donationMode });
       setItems([]);
       setDiscount(undefined);
       setUsd("");
@@ -765,7 +783,7 @@ function App() {
       setQueue(await db.getAll("sales"));
       if (navigator.onLine) void sync();
     } catch (e) {
-      setError(`Sale was not completed: ${(e as Error).message}`);
+      setError(`${saleText("Sale was not completed", "Donation was not completed")} · ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -945,7 +963,7 @@ function App() {
           onClick={() => setView("sale")}
         >
           <ShoppingBag />
-          {t("Sell")}
+          {saleText("Sell", "Take donations")}
         </Button>
         <Button
           variant="ghost"
@@ -982,6 +1000,15 @@ function App() {
         <a href="/staff">{t("Back office")}</a>
       </aside>
       <main>
+        <StatusMessage className="pos-scanner-notice no-print" tone="warning">
+          {scannerNotice ? (
+            <span key={scannerNotice}>
+              {t(
+                "Barcode scanned outside the scan box. Check the field you were in and correct it if needed. Then tap the scan box and scan again.",
+              )}
+            </span>
+          ) : null}
+        </StatusMessage>
         <header className="pos-header no-print">
           <div>
             <h1>
@@ -1005,8 +1032,8 @@ function App() {
                       ? t("Session {id}", { id: session.id.slice(0, 8) })
                       : t("Open a cash session to begin")
                     : expired
-                      ? t("Reconnect to keep selling")
-                      : t("Ready to sell")}
+                      ? saleText("Reconnect to keep selling", "Reconnect to keep taking donations")
+                      : saleText("Ready to sell", "Ready to take donations")}
             </span>
           </div>
           <span className={`connection ${online ? "" : "offline"}`}>
@@ -1281,7 +1308,7 @@ function App() {
           <>
             <div
               className="pos-mobile-tabs no-print"
-              aria-label={t("Sale workspace")}
+              aria-label={saleText("Sale workspace", "Donation workspace")}
             >
               <Button
                 variant="ghost"
@@ -1295,14 +1322,14 @@ function App() {
                 aria-pressed={mobilePane === "sale"}
                 onClick={() => setMobilePane("sale")}
               >
-                {t("Current sale (")}
+                {saleText("Current sale (", "Current donation (")}
                 {items.reduce((total, item) => total + item.quantity, 0)})
               </Button>
             </div>
             <fieldset
               className={`sell-grid no-print pane-${mobilePane}`}
               disabled={busy || !owner}
-              aria-label={t("Book selection and current sale")}
+              aria-label={saleText("Book selection and current sale", "Book selection and current donation")}
             >
               <section className="selection">
                 <InputGroup
@@ -1315,6 +1342,7 @@ function App() {
                   <InputGroupInput
                     className="pe-0"
                     ref={searchRef}
+                    data-pos-scan-input=""
                     autoFocus
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -1412,7 +1440,7 @@ function App() {
               </section>
               <section className="sale-panel" id="pos-sale-pane">
                 <div className="sale-title">
-                  <h2>{t("Current sale")}</h2>
+                  <h2>{saleText("Current sale", "Current donation")}</h2>
                   <Button
                     variant="outline"
                     onClick={hold}
@@ -1550,7 +1578,7 @@ function App() {
                       );
                     })
                   ) : (
-                    <p className="cart-empty">{t("Scan a book to start a sale.")}</p>
+                    <p className="cart-empty">{saleText("Scan a book to start a sale.", "Scan a book to start a donation.")}</p>
                   )}
                 </div>
                 {quote ? (
@@ -1579,7 +1607,7 @@ function App() {
                     />
                     <div className="sale-total">
                       <span>
-                        {t("Total")}{" "}
+                        {saleText("Total", "Donation total")}{" "}
                         <small>
                           {quote.taxMode === "none"
                             ? t("no tax")
@@ -1594,9 +1622,12 @@ function App() {
                       </small>
                     </div>
                     <details className="pos-customer-details" open>
-                      <summary>{t("Customer details")}</summary>
+                      <summary>{saleText("Customer details", "Donor details")}</summary>
                       <p className="muted">
-                        {t("Find a returning customer or add details for this sale. You can leave these blank.")}
+                        {saleText(
+                          "Find a returning customer or add details for this sale. You can leave these blank.",
+                          "Find a returning donor or add details for this donation. You can leave these blank.",
+                        )}
                       </p>
                       <CustomerLookup
                         online={online}
@@ -1615,7 +1646,7 @@ function App() {
                       />
                       {customerProfileId ? (
                         <div className="customer-attached">
-                          <span>{t("Linked customer:") + " "} {customerName}</span>
+                          <span>{saleText("Linked customer:", "Linked donor:") + " "} {customerName}</span>
                           <Button
                             variant="ghost"
                             type="button"
@@ -1722,7 +1753,7 @@ function App() {
                       disabled={busy || discountEditing || expired || !owner}
                       onClick={complete}
                     >
-                      {busy ? t("Saving…") : t("Complete cash sale")}
+                      {busy ? t("Saving…") : saleText("Complete cash sale", "Complete cash donation")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -1782,7 +1813,7 @@ function App() {
                 >
                   <ShoppingBag size={19} />
                   <span>
-                    {t("Current sale ·")}{" "}
+                    {saleText("Current sale ·", "Current donation ·")}{" "}
                     {items.reduce((total, item) => total + item.quantity, 0)}{" "}
                     {t("books")}
                   </span>
@@ -1855,7 +1886,7 @@ function App() {
                 <Button
                   variant="outline"
                   onClick={() =>
-                    setReceipt({ ...row.sale, receipt: row.receipt })
+                    setReceipt({ ...row.sale, receipt: row.receipt, donationMode: row.donationMode })
                   }
                 >
                   {t("Receipt")}
@@ -1883,7 +1914,7 @@ function App() {
                 className="receipt-row"
                 key={row.sale.eventId}
                 onClick={() =>
-                  setReceipt({ ...row.sale, receipt: row.receipt })
+                  setReceipt({ ...row.sale, receipt: row.receipt, donationMode: row.donationMode })
                 }
               >
                 <span>
@@ -1912,6 +1943,7 @@ function App() {
               </div>
               <SalesReceipt
                 identity={receipt.receipt ?? snapshot?.policy.legacyReceipt ?? snapshot?.policy.receipt}
+                donationMode={receipt.donationMode}
                 reference={`POS-${receipt.eventId.replaceAll("-", "").toUpperCase()}`}
                 date={receipt.occurredAt}
                 customer={receipt.customer}
@@ -1924,8 +1956,8 @@ function App() {
                 tone={receiptSynced ? "success" : "info"}
               >
                 {receiptSynced
-                  ? t("Sale synced to the shop.")
-                  : t("Sale saved on this device. Sync pending.")}
+                  ? t(receipt.donationMode ? "Donation synced to the shop." : "Sale synced to the shop.")
+                  : t(receipt.donationMode ? "Donation saved on this device. Sync pending." : "Sale saved on this device. Sync pending.")}
               </StatusMessage>
             </div>
           </div>

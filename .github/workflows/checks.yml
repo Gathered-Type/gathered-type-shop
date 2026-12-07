@@ -55,4 +55,5 @@ jobs:
       - run: pnpm test:build
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm test:e2e:guard
       - run: pnpm audit --prod --audit-level=high

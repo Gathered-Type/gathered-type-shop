@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import { receiptDocumentKind, receiptPdf } from "../../src/server/receipt-pdf";
 import { receiptOrder } from "./receipt-fixture";
 import { originalReceiptIdentity } from "../../src/server/receipt-identity";
+import { orderEmail } from "../../src/server/order-email";
 
 afterEach(() => vi.restoreAllMocks());
 function drawing() {
@@ -14,6 +15,18 @@ function drawing() {
   };
 }
 const url = "http://localhost:3210/en/orders/test#private-order-token";
+
+it("uses the saved donation wording on paid documents while retaining the settlement details", async () => {
+  const o = { ...receiptOrder(), donation_mode: true };
+  const d = drawing();
+  await receiptPdf(o, url);
+  expect(d.contents()).toContain("Donation receipt");
+  expect(d.contents()).toContain("Donation total (USD)\n$11.80");
+  expect(d.contents()).toContain("Balance due (USD)\n$0.00");
+  const email = orderEmail(o, "paid", url);
+  expect(email.subject).toContain("Donation received");
+  expect(email.text).toContain("Thank you for your donation");
+});
 
 it("prints the saved external payment name without disclosing staff evidence or inventing cash", async () => {
   const o = receiptOrder(),

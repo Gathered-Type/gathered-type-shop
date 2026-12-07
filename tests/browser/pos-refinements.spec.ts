@@ -1,15 +1,6 @@
 import { browserOrigin } from "./shop-fixture";
 import { test, expect } from "@playwright/test";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
+import { mkdir, writeFile } from "node:fs/promises";
 const headers = { Origin: browserOrigin };
 const shots = ".impeccable/review/pos-refinement";
 await mkdir(shots, { recursive: true });
@@ -22,7 +13,10 @@ test("POS circle-arrow mark, complete Remove target and open optional customer l
   });
   const login = await context.request.post("/api/users/login", {
     headers,
-    data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
+    data: {
+      email: process.env.BOOTSTRAP_EMAIL,
+      password: process.env.BOOTSTRAP_PASSWORD,
+    },
   });
   expect(login.ok()).toBe(true);
   const id = crypto.randomUUID(),

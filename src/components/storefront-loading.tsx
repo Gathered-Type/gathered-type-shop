@@ -1,5 +1,7 @@
 import brand from "@/domain/brand.json";
 import type { Locale } from "@/domain/types";
+import { donationText } from "@/domain/donation";
+import type { CommerceLocale } from "@/domain/storefront-localization";
 import { words } from "./i18n";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -41,8 +43,17 @@ export function SelectionSkeleton() {
   );
 }
 
-export function CheckoutSkeleton({ locale }: { locale: Locale }) {
-  const w = words[locale];
+export function CheckoutSkeleton({
+  locale,
+  donationMode = false,
+  display,
+}: {
+  locale: Locale;
+  donationMode?: boolean;
+  display?: CommerceLocale;
+}) {
+  const w = { ...words[locale], ...display?.commerce.words };
+  const donation = donationText(locale, display);
   const en = locale === "en";
   return (
     <>
@@ -53,11 +64,11 @@ export function CheckoutSkeleton({ locale }: { locale: Locale }) {
           </SkeletonText>
         </span>
         <h1>
-          <SkeletonText>{w.checkout}</SkeletonText>
+          <SkeletonText>{donationMode ? donation("checkout") : w.checkout}</SkeletonText>
         </h1>
         <p>
           <SkeletonText>
-            {en
+            {donationMode ? donation("checkoutIntro") : en
               ? "Your details, delivery and a clear order summary."
               : "ព័ត៌មានរបស់អ្នក ការដឹកជញ្ជូន និងសេចក្ដីសង្ខេបការបញ្ជាទិញ។"}
           </SkeletonText>
@@ -136,9 +147,9 @@ export function CheckoutSkeleton({ locale }: { locale: Locale }) {
           </fieldset>
           <fieldset>
             <legend>
-              <SkeletonText>{en ? "Payment" : "ការទូទាត់"}</SkeletonText>
+              <SkeletonText>{donationMode ? donation("method") : en ? "Payment" : "ការទូទាត់"}</SkeletonText>
             </legend>
-            {[w.payway, w.person].map((label) => (
+            {[w.payway, donationMode ? donation("donateInPerson") : w.person].map((label) => (
               <label className="radio" key={label}>
                 <span className="ui-skeleton" data-kind="checkbox" />
                 <span className="payment-option-copy">
@@ -147,7 +158,7 @@ export function CheckoutSkeleton({ locale }: { locale: Locale }) {
                   </strong>
                   <small>
                     <SkeletonText>
-                      {en
+                      {donationMode ? donation("bankHelp") : en
                         ? "Pay for the books you selected."
                         : "បង់ប្រាក់សម្រាប់សៀវភៅរបស់អ្នក។"}
                     </SkeletonText>
@@ -157,13 +168,13 @@ export function CheckoutSkeleton({ locale }: { locale: Locale }) {
             ))}
           </fieldset>
           <Button type="button" className="button checkout-submit">
-            <SkeletonText>{w.payNow}</SkeletonText>
+            <SkeletonText>{donationMode ? donation("donateNow") : w.payNow}</SkeletonText>
           </Button>
         </div>
         <aside className="order-summary">
           <h2>
             <SkeletonText>
-              {en ? "Order summary" : "សេចក្ដីសង្ខេបការបញ្ជាទិញ"}
+              {donationMode ? donation("summary") : en ? "Order summary" : "សេចក្ដីសង្ខេបការបញ្ជាទិញ"}
             </SkeletonText>
           </h2>
           <div className="order-summary-toggle">

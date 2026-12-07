@@ -7,6 +7,8 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import { words } from "../../src/components/i18n";
+import { formatMoney } from "../../src/domain/money";
+import type { TaxPolicy } from "../../src/domain/tax";
 import { rememberDownloadSignup } from "./download-access";
 import { readFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -32,6 +34,28 @@ async function login(request: APIRequestContext) {
   });
   expect(r.ok()).toBe(true);
 }
+const testWithDeliveryTax = test.extend<{ deliveryTotal: number }>({
+  deliveryTotal: async ({ request }, use) => {
+    await login(request);
+    const staff = await request.get("/shop-api/staff", { headers: origin });
+    expect(staff.ok(), await staff.text()).toBe(true);
+    const { tax }: { tax: TaxPolicy } = await staff.json();
+    async function setTax(mode: TaxPolicy["mode"], rateBps: number) {
+      const result = await request.post("/shop-api/operations", {
+        headers: origin,
+        data: { op: "tax-policy", data: { mode, rateBps } },
+      });
+      expect(result.ok(), await result.text()).toBe(true);
+    }
+    try {
+      await setTax("included", 700);
+      await use(535); // The $5.00 light parcel fee plus the invented 7% tax.
+    } finally {
+      await setTax(tax.mode, tax.rateBps);
+    }
+  },
+});
+
 async function fixture(request: APIRequestContext, overrides: any = {}) {
   await login(request);
   const { products } = await (await request.get("/shop-api/catalog")).json();
@@ -1403,10 +1427,11 @@ test("staff see recipient, custom outgoing email and truthful status while defau
   }
 });
 
-test("evaluation leads with request evidence and separates a 25-cent book from delivery; default email needs no editing", async ({
+testWithDeliveryTax("evaluation leads with request evidence and separates a 25-cent book from delivery; default email needs no editing", async ({
   page,
   request,
   context,
+  deliveryTotal,
 }) => {
   const p = await fixture(request, {
     price: 25,
@@ -1444,7 +1469,8 @@ test("evaluation leads with request evidence and separates a 25-cent book from d
     });
     expect(r.ok(), await r.text()).toBe(true);
     const { order, token } = await r.json();
-    expect(order.quote.shipping).toBe(550);
+    expect(order.quote.shipping).toBe(deliveryTotal);
+    const deliveryLabel = formatMoney(deliveryTotal);
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/staff#Sponsorship");
@@ -1457,8 +1483,8 @@ test("evaluation leads with request evidence and separates a 25-cent book from d
       .filter({ hasText: order.reference });
     await expect(card).toContainText("Sponsorship for books");
     await expect(card).toContainText("$0.25");
-    await expect(card).toContainText("Books $0.00 · Delivery $5.50");
-    await expect(card).toContainText("Customer would pay $5.50");
+    await expect(card).toContainText(`Books $0.00 · Delivery ${deliveryLabel}`);
+    await expect(card).toContainText(`Customer would pay ${deliveryLabel}`);
     await card
       .getByRole("button", { name: "Review sponsorship", exact: true })
       .click();
@@ -1482,7 +1508,7 @@ test("evaluation leads with request evidence and separates a 25-cent book from d
       }),
     ).toHaveAttribute("href", "mailto:clarity@example.test");
     await expect(summary).toContainText("Books $0.00");
-    await expect(summary).toContainText("Customer would pay$5.50");
+    await expect(summary).toContainText(`Customer would pay${deliveryLabel}`);
     await expect(summary).toContainText("Total requested sponsorship$0.25");
     await expect(page.locator(".sponsorship-communication")).toHaveCount(0);
     await expect(page.locator("iframe")).toHaveCount(0);
@@ -1571,7 +1597,7 @@ test("evaluation leads with request evidence and separates a 25-cent book from d
       .toBe("offered");
     const saved = await customerOrder(request, order.id, token);
     expect(saved.sponsorship).toMatchObject({ status: "offered", note: "" });
-    expect(saved.quote.total).toBe(550);
+    expect(saved.quote.total).toBe(deliveryTotal);
     expect(saved.payment).toBe("unpaid");
     const mail = await mailFor(request, order.reference);
     expect(mail.Text).toContain("We reviewed your request.");
@@ -1712,11 +1738,13 @@ test("compact review keeps multiple requests, long Khmer titles and regular-pric
   }
 });
 
-test("staff can evaluate the requested discount and offer a percentage with exact per-copy rounding", async ({
+testWithDeliveryTax("staff can evaluate the requested discount and offer a percentage with exact per-copy rounding", async ({
   page,
   request,
   context,
+  deliveryTotal,
 }) => {
+  const offeredTotal = deliveryTotal + 65;
   const p = await fixture(request, {
     price: 25,
     choices: [],
@@ -1801,7 +1829,7 @@ test("staff can evaluate the requested discount and offer a percentage with exac
     );
     await expect(summary).toContainText("Total sponsorship offered$0.60");
     await expect(summary.locator(".sponsorship-cost-total dd")).toHaveText(
-      "$6.15",
+      formatMoney(offeredTotal),
     );
     await expect(send).toBeEnabled();
     await capture(page, "discount-offer-mobile");
@@ -1811,7 +1839,7 @@ test("staff can evaluate the requested discount and offer a percentage with exac
       .getByRole("button", { name: "Preview email", exact: true })
       .click();
     const frame = page.frameLocator('iframe[title="Customer email preview"]');
-    await expect(frame.locator("body")).toContainText("$6.15");
+    await expect(frame.locator("body")).toContainText(formatMoney(offeredTotal));
     await send.click();
     await expect
       .poll(
@@ -1825,8 +1853,8 @@ test("staff can evaluate the requested discount and offer a percentage with exac
       quantity: 5,
       gross: 65,
     });
-    expect(saved.quote.shipping).toBe(550);
-    expect(saved.quote.total).toBe(615);
+    expect(saved.quote.shipping).toBe(deliveryTotal);
+    expect(saved.quote.total).toBe(offeredTotal);
     expect(saved.sponsorship.decision).toBe("approved");
   } finally {
     await archive(request, p.id);

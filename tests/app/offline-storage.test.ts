@@ -39,7 +39,7 @@ it("commits a durable sale and clears its cart atomically; duplicate event rolls
     ...originalReceiptIdentity,
     legalName: "Saved legal name",
   };
-  await commitSale(sale, identity);
+  await commitSale(sale, identity, "", true);
   db.close();
   const reopen = await database();
   expect((await reopen.get("sales", sale.eventId))?.sale.quote.total).toBe(350);
@@ -52,6 +52,8 @@ it("commits a durable sale and clears its cart atomically; duplicate event rolls
   const backup = await exportRecovery();
   expect(backup.sales).toHaveLength(1);
   expect(backup.sales[0].receipt).toEqual(identity);
+  expect(backup.sales[0].donationMode).toBe(true);
+  expect(backup.sales[0].sale).not.toHaveProperty("donationMode");
   expect(backup.sales[0].sale).not.toHaveProperty("receipt");
   expect((await reopen.get("sales", sale.eventId))?.receipt).toEqual(identity);
   await restoreRecovery(backup);

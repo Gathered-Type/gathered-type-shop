@@ -11,6 +11,13 @@ import {
   disableNativePosOverlays,
   expectPosPopupInViewport,
 } from "./pos-overlays";
+import {
+  displacedScans,
+  humanKeyDelay,
+  scannerBarcode,
+  scannerNotice,
+  sendPosScan,
+} from "./pos-scanner";
 import { originalReceiptIdentity } from "../../src/server/receipt-identity";
 
 // Real browser service workers and IndexedDB; a private loopback fixture avoids
@@ -24,10 +31,14 @@ let version = "v1",
   noStaffSession = false,
   staffRole = "manager",
   cashierDiscountsEnabled = true,
+  tillManagementEnabled = false,
+  sessionOpens = 0,
+  bankOrders = 0,
   catalogDelay = 0,
   nextCatalogDuration = 86400000,
   coverDelay = 0;
 let catalogGate: Promise<void> | null = null;
+let bankGate: Promise<void> | null = null;
 let coverRequests: string[] = [],
   staffRequests = 0,
   catalogRequests = 0;
@@ -168,7 +179,7 @@ test.beforeAll(async () => {
           ),
           products: books,
           policy: {
-            tillManagementEnabled: false,
+            tillManagementEnabled,
             staffId: "pwa-staff",
             expiresAt,
             rate: 4200,
@@ -194,7 +205,40 @@ test.beforeAll(async () => {
         }
         return json({ results: [] });
       }
-      if (path === "/shop-api/customers/lookup") return json({ customers: [] });
+      if (path === "/shop-api/pos/order") {
+        bankOrders++;
+        await bankGate;
+        return json({
+          order: { id: "pwa-bank-order" },
+          token: "browser-fixture",
+        });
+      }
+      if (path === "/shop-api/operations" && tillManagementEnabled) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const { op, data } = JSON.parse(Buffer.concat(chunks).toString());
+        if (op === "session-open") {
+          sessionOpens++;
+          return json(data);
+        }
+      }
+      if (path === "/shop-api/customers/lookup") {
+        const q = new URL(req.url!, origin).searchParams.get("q");
+        return json({
+          customers:
+            q === "Reader"
+              ? [
+                  {
+                    id: "pwa-reader",
+                    name: "Reader Example",
+                    phone: "0123456789",
+                    email: "reader@example.test",
+                    organization: "",
+                  },
+                ]
+              : [],
+        });
+      }
       if (path.startsWith("/legacy-media/pwa-")) {
         coverRequests.push(path);
         await new Promise((r) => setTimeout(r, coverDelay));
@@ -309,6 +353,10 @@ test.beforeEach(() => {
   noStaffSession = false;
   staffRole = "manager";
   cashierDiscountsEnabled = true;
+  tillManagementEnabled = false;
+  sessionOpens = 0;
+  bankOrders = 0;
+  bankGate = null;
   catalogRequests = 0;
   catalogDelay = 0;
   nextCatalogDuration = 86400000;
@@ -337,6 +385,7 @@ async function saved(page: Page) {
           const held = tx.objectStore("held").getAll();
           const key = `workspace:${sessionStorage.getItem(posWorkspaceKey)}:`;
           const cart = tx.objectStore("meta").get(key + "cart");
+          const customer = tx.objectStore("meta").get(key + "customer");
           const device = tx.objectStore("meta").get(key + "deviceId");
           tx.oncomplete = () => {
             resolve({
@@ -344,6 +393,7 @@ async function saved(page: Page) {
               sales: sales.result,
               held: held.result,
               cart: cart.result,
+              customer: customer.result,
               device: device.result,
             });
             db.close();
@@ -892,9 +942,14 @@ test("update activation refuses another live or legacy POS window and succeeds o
   await expect(notice).toBeVisible();
   await notice.getByRole("button", { name: "Reload POS", exact: true }).click();
   await expect(notice).toContainText("Another POS window");
-  await notice
-    .getByRole("button", { name: "Reload this window", exact: true })
-    .click();
+  await Promise.all([
+    first.waitForEvent("framenavigated", {
+      predicate: (frame) => frame === first.mainFrame(),
+    }),
+    notice
+      .getByRole("button", { name: "Reload this window", exact: true })
+      .click(),
+  ]);
   await expect(first.getByLabel("Scan barcode or search books")).toBeVisible();
   await expect(first.locator('meta[name="pos-build"]')).toHaveAttribute(
     "content",
@@ -1278,8 +1333,14 @@ test("offline expired access leaves the cart and receipts usable and reconnect l
   await expect(
     page.getByRole("heading", { name: "Saved receipts", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".connection")).toContainText("Offline");
   noStaffSession = true;
+  const signInCheck = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/users/me",
+  );
   await context.setOffline(false);
+  await expect(page.locator(".connection")).toContainText("Online");
+  expect(await (await signInCheck).json()).toEqual({ user: null });
   const recovery = page.getByRole("region", {
     name: "POS connection recovery",
   });
@@ -1470,6 +1531,729 @@ for (const [name, engine] of [
   ["Chromium", chromium],
   ["WebKit", webkit],
 ] as const) {
+  for (const fallback of [false, true]) {
+    test.describe(`${name} ${fallback ? "fallback" : "native"} scanner guard`, () => {
+      async function inTill(run: (page: Page) => Promise<void>) {
+        const browser = await engine.launch();
+        const context = await browser.newContext({
+          viewport: { width: 1180, height: 820 },
+        });
+        try {
+          if (fallback) await disableNativePosOverlays(context);
+          const page = await context.newPage();
+          await run(page);
+        } finally {
+          await context.close();
+          await browser.close();
+        }
+      }
+
+      test("blocks scan suffixes in pickers, discount and online checkout", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          await page.clock.install();
+          const notice = page
+            .getByRole("status")
+            .filter({ hasText: scannerNotice });
+          const scan = page.getByLabel("Scan barcode or search books");
+          const quantity = page.getByRole("spinbutton", {
+            name: "Quantity for PWA-9",
+          });
+          await scan.focus();
+          await sendPosScan(page, { enter: false });
+          await expect(scan).toHaveValue(scannerBarcode);
+          expect((await saved(page)).cart ?? []).toEqual([]);
+          await scan.press("Tab");
+          await expect(scan).not.toBeFocused();
+          await expect(scan).toHaveValue(scannerBarcode);
+          await scan.clear();
+          await scan.focus();
+          for (let copy = 0; copy < 2; copy++) {
+            await page.keyboard.type(scannerBarcode);
+            await page.keyboard.press("Enter");
+          }
+          await expect(quantity).toHaveValue("2");
+          await expect(notice).toHaveCount(0);
+
+          const price = page.getByRole("combobox", { name: "Price for PWA-9" });
+          await price.press("Enter");
+          const highest = page.getByRole("option", {
+            name: "$5.00",
+            exact: true,
+          });
+          await expect(page.getByRole("listbox")).toBeVisible();
+          for (const sequence of [
+            ...displacedScans,
+            { code: scannerBarcode.slice(0, 5), suffix: "Space" as const },
+          ]) {
+            await page.keyboard.press("End");
+            await expect(highest).toHaveAttribute("data-highlighted", "");
+            await sendPosScan(page, sequence);
+            await expect(notice).toBeVisible();
+            await expect(price).toContainText("$3.50");
+            expect((await saved(page)).cart[0].chosenPrice).toBe(350);
+            await expect(page.getByRole("listbox")).toBeVisible();
+          }
+          await page.keyboard.press("ArrowUp");
+          await page.keyboard.press("Enter");
+          await expect(price).toContainText("$4.00");
+          await price.press("Enter");
+          await page.keyboard.press("Home");
+          await page.keyboard.press("Escape");
+          await expect(price).toBeFocused();
+          await expect(price).toContainText("$4.00");
+
+          const change = page.getByRole("combobox", {
+            name: "Change currency",
+          });
+          await change.press("Enter");
+          for (const sequence of displacedScans) {
+            await page.keyboard.press("End");
+            await expect(
+              page.getByRole("option", { name: "KHR", exact: true }),
+            ).toHaveAttribute("data-highlighted", "");
+            await sendPosScan(page, sequence);
+            await expect(change).toContainText("USD");
+            await expect(page.getByRole("listbox")).toBeVisible();
+          }
+          // SDK typeahead and ordinary keyboard confirmation still work.
+          await page.keyboard.press("Home");
+          await expect(
+            page.getByRole("option", { name: "USD", exact: true }),
+          ).toHaveAttribute("data-highlighted", "");
+          await page.keyboard.type("KHR", { delay: humanKeyDelay });
+          await expect(
+            page.getByRole("option", { name: "KHR", exact: true }),
+          ).toHaveAttribute("data-highlighted", "");
+          await page.keyboard.press("Enter");
+          await expect(change).toContainText("KHR");
+
+          const discount = page.getByRole("region", { name: "Order discount" });
+          await discount.getByRole("button", { name: "Add discount" }).click();
+          await discount
+            .getByRole("button", { name: "10%", exact: true })
+            .click();
+          await discount.getByRole("button", { name: "Bulk purchase" }).click();
+          const apply = discount.getByRole("button", {
+            name: "Apply discount",
+            exact: true,
+          });
+          await apply.focus();
+          for (const sequence of [{ code: "1234567" }, ...displacedScans]) {
+            await sendPosScan(page, sequence);
+            await expect(apply).toBeEnabled();
+            await expect(discount.getByLabel("Percentage off")).toHaveValue(
+              "10",
+            );
+            await expect(
+              discount.getByRole("button", { name: "Edit discount" }),
+            ).toHaveCount(0);
+          }
+          const amount = discount.getByLabel("Percentage off");
+          const correctionStart = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(correctionStart + 1_000));
+          try {
+            await amount.selectText();
+            await page.keyboard.type("000010");
+            await expect(amount).toHaveValue("000010");
+            expect((await saved(page)).discount).toBeUndefined();
+            await amount.selectText();
+            await page.clock.runFor(humanKeyDelay);
+            for (const key of "12.5") {
+              await page.keyboard.type(key);
+              await page.clock.runFor(humanKeyDelay);
+            }
+            await page.clock.runFor(240);
+            // Enter arrives 565 ms after the last scan digit.
+            await amount.press("Enter");
+            await expect(discount).toContainText("12.5% off");
+          } finally {
+            await page.clock.resume();
+          }
+          await expect(
+            discount.getByRole("button", { name: "Edit discount" }),
+          ).toBeFocused();
+
+          const riel = page.getByLabel("KHR received", { exact: true });
+          await riel.focus();
+          await page.keyboard.type("12345678", { delay: humanKeyDelay });
+          await riel.press("Tab");
+          await expect(riel).toHaveValue("12345678");
+          await riel.clear();
+
+          const tender = page.getByLabel("USD received", { exact: true });
+          await tender.pressSequentially("10", { delay: humanKeyDelay });
+          await expect(tender).toHaveValue("10");
+          for (const sequence of displacedScans) {
+            await tender.selectText();
+            await sendPosScan(page, sequence);
+            await expect(tender).toHaveValue(sequence.code ?? scannerBarcode);
+            expect((await saved(page)).sales).toHaveLength(0);
+          }
+          await tender.fill("10");
+          const complete = page.getByRole("button", {
+            name: "Complete cash sale",
+            exact: true,
+          });
+          await complete.focus();
+          for (const sequence of [
+            ...displacedScans,
+            { code: "1".repeat(60), enterDelay: 120 },
+            { suffix: "Space" as const },
+          ]) {
+            await sendPosScan(page, sequence);
+            await expect(complete).toBeEnabled();
+            expect((await saved(page)).sales).toHaveLength(0);
+            expect((await saved(page)).cart).toEqual([
+              { productId: "book-9", quantity: 2, chosenPrice: 400 },
+            ]);
+          }
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          try {
+            await page.keyboard.type(scannerBarcode);
+            await page.keyboard.press("Enter");
+            await page.clock.runFor(250);
+            await page.keyboard.press("Enter");
+            expect((await saved(page)).sales).toHaveLength(0);
+            await page.clock.runFor(251);
+            await page.keyboard.press("Enter");
+            await expect(page.locator(".sales-receipt")).toBeVisible();
+          } finally {
+            await page.clock.resume();
+          }
+          expect((await saved(page)).sales).toHaveLength(1);
+        });
+      });
+
+      test("a missing blocked Space release expires and is cleared by the next keydown", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          await scan.press("Enter");
+          const tender = page.getByLabel("USD received", { exact: true });
+          await tender.fill("10");
+          const complete = page.getByRole("button", {
+            name: "Complete cash sale",
+            exact: true,
+          });
+          await expect(complete).toBeEnabled();
+          await page.clock.install();
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          try {
+            for (const interveningKey of [true, false]) {
+              await complete.focus();
+              await page.keyboard.type(scannerBarcode);
+              await page.clock.runFor(8);
+              // A synthetic down lets us omit keyup without leaving Playwright
+              // in a state where the next physical Space is an auto-repeat.
+              const denied = await complete.evaluate(
+                (button) =>
+                  !button.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                      key: " ",
+                      bubbles: true,
+                      cancelable: true,
+                    }),
+                  ),
+              );
+              expect(denied).toBe(true);
+              await tender.focus();
+              if (interveningKey) await tender.press("Escape");
+              else await page.clock.runFor(700);
+              const releaseAllowed = await tender.evaluate((field) =>
+                field.dispatchEvent(
+                  new KeyboardEvent("keyup", {
+                    key: " ",
+                    bubbles: true,
+                    cancelable: true,
+                  }),
+                ),
+              );
+              expect(releaseAllowed).toBe(true);
+              await page.clock.runFor(501);
+            }
+            await complete.focus();
+            await page.keyboard.type(scannerBarcode);
+            await page.clock.runFor(8);
+            await complete.dispatchEvent("keydown", {
+              key: " ",
+              bubbles: true,
+              cancelable: true,
+            });
+            await page.clock.runFor(700);
+            await page.keyboard.press("Space");
+            await expect(page.locator(".sales-receipt")).toBeVisible();
+          } finally {
+            await page.clock.resume();
+          }
+          expect((await saved(page)).sales).toHaveLength(1);
+        });
+      });
+
+      test("Tab and Shift+Tab cannot blur a displaced quantity or lead Enter into the scan box", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          const backOffice = page.getByRole("link", { name: "Back office" });
+          await backOffice.focus();
+          await page.clock.install();
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          try {
+            await page.keyboard.type("000010");
+            await page.keyboard.press("Tab");
+            await expect(backOffice).toBeFocused();
+            await page.keyboard.press("Enter");
+            expect((await saved(page)).cart ?? []).toEqual([]);
+            await expect(scan).toHaveValue(scannerBarcode);
+            await page.clock.runFor(501);
+            await scan.press("Enter");
+
+            const quantity = page.getByRole("spinbutton", {
+              name: "Quantity for PWA-9",
+            });
+            await expect(quantity).toHaveValue("1");
+            await quantity.selectText();
+            for (const [index, key] of [...scannerBarcode].entries()) {
+              await page.keyboard.type(key);
+              if (index < 3) {
+                const partial = scannerBarcode.slice(0, index + 1);
+                await expect(quantity).toHaveAttribute(
+                  "aria-valuenow",
+                  partial,
+                );
+              }
+              await page.clock.runFor(8);
+            }
+            for (const key of ["Tab", "Shift+Tab"]) {
+              await page.keyboard.press(key);
+              await expect(quantity).toBeFocused();
+              await expect(quantity).toHaveValue(scannerBarcode);
+              expect((await saved(page)).cart[0].quantity).toBe(978);
+            }
+            await page.clock.runFor(501);
+            await page.keyboard.press("Tab");
+            await expect(quantity).not.toBeFocused();
+            await expect(quantity).toHaveValue("1000");
+            await expect
+              .poll(async () => (await saved(page)).cart[0].quantity)
+              .toBe(1000);
+          } finally {
+            await page.clock.resume();
+          }
+        });
+      });
+
+      test("keeps scanner text and both sides of a Tab-split scan without submitting", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          await scan.press("Enter");
+          const customerName = page.getByRole("combobox", {
+            name: "Name",
+            exact: true,
+          });
+          const phone = page.getByRole("textbox", { name: "Phone" });
+          const email = page.getByRole("textbox", { name: "Email" });
+          const organization = page.getByRole("textbox", {
+            name: "Church / organization",
+          });
+          await page.clock.install();
+          const notice = page
+            .getByRole("status")
+            .filter({ hasText: scannerNotice });
+
+          await customerName.pressSequentially("Reader", {
+            delay: humanKeyDelay,
+          });
+          await expect(
+            page.getByRole("option", { name: /Reader Example/ }),
+          ).toBeVisible();
+          await customerName.press("ArrowDown");
+          await customerName.press("ControlOrMeta+a");
+          await sendPosScan(page);
+          await expect(customerName).toHaveValue(scannerBarcode);
+          await expect(
+            page.getByText("Linked customer: Reader Example"),
+          ).toHaveCount(0);
+
+          await phone.pressSequentially("0123456789", { delay: humanKeyDelay });
+          await phone.press("Enter");
+          await expect(phone).toHaveValue("0123456789");
+          await email.pressSequentially("reader@example.test", {
+            delay: humanKeyDelay,
+          });
+          await expect(email).toHaveValue("reader@example.test");
+          await email.press("ControlOrMeta+a");
+          await sendPosScan(page);
+          await expect(email).toHaveValue(scannerBarcode);
+
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          try {
+            await phone.selectText();
+            await page.keyboard.type(scannerBarcode.slice(0, 2));
+            await page.clock.runFor(8);
+            await page.keyboard.press("Tab");
+            await expect(organization).toBeFocused();
+            await page.clock.runFor(102);
+            await page.keyboard.type(scannerBarcode.slice(2));
+            await page.clock.runFor(8);
+            await page.keyboard.press("Enter");
+            await expect(phone).toHaveValue(scannerBarcode.slice(0, 2));
+            await expect(organization).toHaveValue(scannerBarcode.slice(2));
+            await expect(notice).toBeVisible();
+
+            await page.clock.runFor(501);
+            await customerName.clear();
+            for (const key of "Samira") {
+              await page.keyboard.type(key);
+              await page.clock.runFor(30);
+            }
+            await page.clock.runFor(160);
+            await expect(customerName).toHaveValue("Samira");
+          } finally {
+            await page.clock.resume();
+          }
+          const draft = await saved(page);
+          expect(draft.sales).toHaveLength(0);
+          await expect
+            .poll(async () => (await saved(page)).customer.name)
+            .toBe("Samira");
+        });
+      });
+
+      test("matches main before a quantity scan's Enter and only blocks its suffix", async () => {
+        async function quantityScan(page: Page, guarded: boolean) {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          const quantity = page.getByRole("spinbutton", {
+            name: "Quantity for PWA-9",
+          });
+          await scan.focus();
+          for (let copies = 1; copies <= 2; copies++) {
+            await page.keyboard.type(scannerBarcode);
+            await page.keyboard.press("Enter");
+            await expect(quantity).toHaveValue(String(copies));
+          }
+          await page
+            .getByRole("button", { name: "Decrease Quantity for PWA-9" })
+            .click();
+          await expect(quantity).toHaveValue("1");
+          await expect(quantity).toHaveAttribute("aria-valuenow", "1");
+          await page.clock.install();
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          await quantity.selectText();
+
+          for (const [index, key] of [...scannerBarcode].entries()) {
+            await page.keyboard.type(key);
+            // Observe each in-range edit after its ordinary IndexedDB save,
+            // while keeping the keyboard timing independent of disk speed.
+            if (index < 3) {
+              const partial = scannerBarcode.slice(0, index + 1);
+              await expect(quantity).toHaveAttribute("aria-valuenow", partial);
+            }
+            await page.clock.runFor(8);
+          }
+          const before = {
+            text: await quantity.inputValue(),
+            announced: await quantity.getAttribute("aria-valuenow"),
+            saved: (await saved(page)).cart[0].quantity,
+          };
+          expect(before).toEqual({
+            text: scannerBarcode,
+            announced: "978",
+            saved: 978,
+          });
+          await page.keyboard.press("Enter");
+          await expect(quantity).toHaveValue(guarded ? scannerBarcode : "1000");
+          await expect
+            .poll(async () => (await saved(page)).cart[0].quantity)
+            .toBe(guarded ? 978 : 1000);
+          await expect(page.locator(".sales-receipt")).toHaveCount(0);
+          return before;
+        }
+
+        let main: Awaited<ReturnType<typeof quantityScan>> | undefined;
+        if (predecessor) {
+          version = "previous-build";
+          await inTill(async (page) => {
+            main = await quantityScan(page, false);
+          });
+          version = "v1";
+        }
+        await inTill(async (page) => {
+          const current = await quantityScan(page, true);
+          if (main) expect(current).toEqual(main);
+        });
+      });
+
+      test("keeps fast keypad typing, held keys and the main quantity interactions", async () => {
+        const editQuantity = async (page: Page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          await scan.press("Enter");
+          const quantity = page.getByRole("spinbutton", {
+            name: "Quantity for PWA-9",
+          });
+          const observed: number[] = [];
+          const check = async (value: number) => {
+            await expect(quantity).toHaveValue(String(value));
+            await expect
+              .poll(async () => (await saved(page)).cart[0].quantity)
+              .toBe(value);
+            observed.push(value);
+          };
+          await quantity.selectText();
+          await page.keyboard.type("6", { delay: humanKeyDelay });
+          await check(6);
+          await quantity.press("ArrowUp");
+          await check(7);
+          await quantity.press("ArrowDown");
+          await check(6);
+          await page
+            .getByRole("button", { name: "Increase Quantity for PWA-9" })
+            .click();
+          await check(7);
+          await page
+            .getByRole("button", { name: "Decrease Quantity for PWA-9" })
+            .click();
+          await check(6);
+          await quantity.fill("3");
+          await quantity.press("Tab");
+          await check(3);
+          await quantity.fill("8");
+          await quantity.press("Enter");
+          await check(8);
+          return observed;
+        };
+
+        let main: number[] | undefined;
+        if (predecessor) {
+          version = "previous-build";
+          await inTill(async (page) => {
+            main = await editQuantity(page);
+          });
+          version = "v1";
+        }
+        await inTill(async (page) => {
+          expect(await editQuantity(page)).toEqual(
+            main ?? [6, 7, 6, 7, 6, 3, 8],
+          );
+          await page.clock.install();
+          const now = await page.evaluate(() => Date.now());
+          await page.clock.pauseAt(new Date(now + 1_000));
+          const quantity = page.getByRole("spinbutton", {
+            name: "Quantity for PWA-9",
+          });
+          await quantity.selectText();
+          let keypadDraft = "";
+          for (const digit of "1000") {
+            await page.keyboard.press("Shift+Numpad" + digit);
+            keypadDraft += digit;
+            await expect(quantity).toHaveAttribute(
+              "aria-valuenow",
+              keypadDraft,
+            );
+            await page.clock.runFor(30);
+          }
+          await quantity.press("NumpadEnter");
+          await expect(quantity).toHaveValue("1000");
+          await expect
+            .poll(async () => (await saved(page)).cart[0].quantity)
+            .toBe(1000);
+          const phone = page.getByRole("textbox", { name: "Phone" });
+          await phone.fill("20");
+          await phone.press("End");
+          for (let press = 0; press < 7; press++) {
+            if (press) await page.clock.runFor(25);
+            await page.keyboard.down("5");
+          }
+          await page.keyboard.up("5");
+          await page.clock.runFor(160);
+          await expect(phone).toHaveValue("205555555");
+          await expect(
+            page
+              .getByRole("status")
+              .filter({ hasText: /Barcode scanned outside/ }),
+          ).toHaveCount(0);
+        });
+      });
+
+      test("blocks session opening and leaves scanned text in opening cash", async () => {
+        await inTill(async (page) => {
+          tillManagementEnabled = true;
+          await page.goto(`${origin}/pos/index.html`);
+          await page.getByRole("button", { name: "Prepare this POS" }).click();
+          const amount = page.getByLabel("Opening USD");
+          const open = page.getByRole("button", { name: "Open session" });
+          await expect(open).toBeEnabled();
+          await amount.fill("3.50");
+          await page.clock.install();
+          for (const sequence of displacedScans) {
+            await amount.focus();
+            await amount.evaluate((field: HTMLInputElement) => field.select());
+            await sendPosScan(page, sequence);
+            await expect(amount).toHaveValue(sequence.code ?? scannerBarcode);
+            expect(sessionOpens).toBe(0);
+            await open.focus();
+            await sendPosScan(page, sequence);
+            await expect(open).toBeEnabled();
+            expect(sessionOpens).toBe(0);
+          }
+          await amount.fill("3.50");
+          await open.press("Enter");
+          await expect(
+            page.getByLabel("Scan barcode or search books"),
+          ).toBeVisible();
+          expect(sessionOpens).toBe(1);
+          await page
+            .getByRole("button", { name: "Setup", exact: true })
+            .click();
+          const backOffice = page.getByRole("link", {
+            name: "Close cash session in back office",
+          });
+          await backOffice.focus();
+          await sendPosScan(page, { enterDelay: 400 });
+          await expect(backOffice).toBeFocused();
+          await expect(page).toHaveURL(`${origin}/pos/index.html`);
+        });
+      });
+
+      test("never saves a cash sale offline from an off-field scan", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          await scan.press("Enter");
+          await expect(
+            page.getByRole("spinbutton", { name: "Quantity for PWA-9" }),
+          ).toHaveValue("1");
+          await page.reload();
+          await expect(
+            page.getByRole("spinbutton", { name: "Quantity for PWA-9" }),
+          ).toHaveValue("1");
+          await page.context().setOffline(true);
+          await page.getByLabel("USD received", { exact: true }).fill("10");
+          await page.clock.install();
+          const complete = page.getByRole("button", {
+            name: "Complete cash sale",
+            exact: true,
+          });
+          await complete.focus();
+          for (const sequence of displacedScans) {
+            await sendPosScan(page, sequence);
+            await expect(complete).toBeEnabled();
+            expect((await saved(page)).sales).toHaveLength(0);
+            expect((await saved(page)).cart[0].quantity).toBe(1);
+          }
+          await complete.press("Enter");
+          await expect(page.locator(".sales-receipt")).toBeVisible();
+          expect((await saved(page)).sales).toHaveLength(1);
+        });
+      });
+
+      test("notifies the cashier during a pending bank save", async () => {
+        await inTill(async (page) => {
+          let releaseBank!: () => void;
+          bankGate = new Promise<void>((resolve) => {
+            releaseBank = resolve;
+          });
+          try {
+            await prepare(page);
+            const scan = page.getByLabel("Scan barcode or search books");
+            await scan.fill(scannerBarcode);
+            await scan.press("Enter");
+            const bank = page.getByRole("button", {
+              name: "ABA Pay / KHQR (online)",
+              exact: true,
+            });
+            await bank.click();
+            await expect.poll(() => bankOrders).toBe(1);
+            await expect(bank).toBeDisabled();
+            await page.clock.install();
+            const sync = page.getByRole("button", { name: /^Sync/ });
+            await sync.focus();
+            await sendPosScan(page);
+            await expect(bank).toBeDisabled();
+            await expect(
+              page.getByRole("status").filter({ hasText: scannerNotice }),
+            ).toBeVisible();
+            expect(bankOrders).toBe(1);
+            releaseBank();
+            await expect(
+              page.getByText(
+                "Bank order saved. Verify payment before handover.",
+              ),
+            ).toBeVisible();
+            expect(bankOrders).toBe(1);
+          } finally {
+            releaseBank();
+          }
+        });
+      });
+
+      test("guards held cart, setup, queue and receipt controls", async () => {
+        await inTill(async (page) => {
+          await prepare(page);
+          const scan = page.getByLabel("Scan barcode or search books");
+          await scan.fill(scannerBarcode);
+          await scan.press("Enter");
+          await page.getByRole("button", { name: "Hold", exact: true }).click();
+          await page.getByText("Held carts (1)", { exact: true }).click();
+          const resume = page.getByRole("button", { name: /^Cart .* · 1 books$/ });
+          await resume.focus();
+          await page.clock.install();
+          await sendPosScan(page, { splitAfter: 6 });
+          await expect(resume).toBeEnabled();
+          expect((await saved(page)).held).toHaveLength(1);
+          await resume.click();
+          await expect(page.getByRole("spinbutton", { name: "Quantity for PWA-9" })).toHaveValue("1");
+
+          await page.getByRole("button", { name: "Setup", exact: true }).click();
+          const refresh = page.getByRole("button", { name: "Refresh this POS", exact: true });
+          const prepared = catalogRequests;
+          await refresh.focus();
+          await sendPosScan(page, { enterDelay: 400 });
+          await expect(refresh).toBeEnabled();
+          expect(catalogRequests).toBe(prepared);
+
+          await page.getByRole("button", { name: "Sell", exact: true }).click();
+          await page.getByLabel("USD received", { exact: true }).fill("10");
+          await page.getByRole("button", { name: "Complete cash sale", exact: true }).click();
+          await expect(page.locator(".sales-receipt")).toBeVisible();
+          await page.getByRole("button", { name: "Back to till", exact: true }).click();
+          await page.getByRole("button", { name: /^Sync/ }).click();
+          const receipt = page.getByRole("button", { name: "Receipt", exact: true });
+          await receipt.focus();
+          await sendPosScan(page);
+          await expect(receipt).toBeEnabled();
+          await expect(page.locator(".sales-receipt")).toHaveCount(0);
+          await page.getByRole("button", { name: "Receipts", exact: true }).click();
+          const savedReceipt = page.getByRole("button", { name: /^POS-/ });
+          await savedReceipt.focus();
+          await sendPosScan(page, { code: `]C1${scannerBarcode}+` });
+          await expect(savedReceipt).toBeEnabled();
+          await expect(page.locator(".sales-receipt")).toHaveCount(0);
+          await savedReceipt.click();
+          await expect(page.locator(".sales-receipt")).toBeVisible();
+        });
+      });
+    });
+  }
+}
+
+for (const [name, engine] of [
+  ["Chromium", chromium],
+  ["WebKit", webkit],
+] as const) {
   test(`${name} fallback keeps scanner input separate from popup selection and saves a single cash sale`, async () => {
     const browser = await engine.launch();
     const context = await browser.newContext({
@@ -1565,16 +2349,22 @@ for (const [name, engine] of [
           expect(await scroll()).toEqual(before);
         }
       }
+      await page.clock.install();
       await price.press("Enter");
       await expect(page.getByRole("listbox")).toBeVisible();
-      await sendScan(barcode);
+      await sendPosScan(page);
       await expect(sale).toBeVisible();
       await expect(page.locator(".sales-receipt")).toHaveCount(0);
       expect((await saved(page)).cart[0].quantity).toBe(2);
 
+      await expect(price).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Escape");
+      await expect(price).toHaveAttribute("aria-expanded", "false");
+
       const usd = page.getByLabel("USD received", { exact: true });
       await usd.fill("");
-      await sendScan(barcode);
+      await usd.focus();
+      await sendPosScan(page);
       await expect(usd).toHaveValue(barcode);
       expect((await saved(page)).cart[0].quantity).toBe(2);
       expect((await saved(page)).sales).toHaveLength(0);

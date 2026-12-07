@@ -1,19 +1,10 @@
 import { browserOrigin } from "./shop-fixture";
 import { test, expect, chromium, webkit } from "@playwright/test";
-import { readFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import {
   disableNativePosOverlays,
   expectPosPopupInViewport,
 } from "./pos-overlays";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
 const headers = { Origin: browserOrigin };
 const shots = ".impeccable/review/customer-combobox";
 for (const [engineName, engine, fallback] of [
@@ -31,8 +22,8 @@ for (const [engineName, engine, fallback] of [
         await request.post("/api/users/login", {
           headers,
           data: {
-            email: env.BOOTSTRAP_EMAIL,
-            password: env.BOOTSTRAP_PASSWORD,
+            email: process.env.BOOTSTRAP_EMAIL,
+            password: process.env.BOOTSTRAP_PASSWORD,
           },
         })
       ).ok(),
@@ -78,10 +69,10 @@ for (const [engineName, engine, fallback] of [
       releaseSlow = () => {};
     try {
       await page.goto("/pos/index.html", { waitUntil: "domcontentloaded" });
-      await page.getByLabel("Staff email").fill(env.BOOTSTRAP_EMAIL);
+      await page.getByLabel("Staff email").fill(process.env.BOOTSTRAP_EMAIL!);
       await page
         .getByLabel("Password", { exact: true })
-        .fill(env.BOOTSTRAP_PASSWORD);
+        .fill(process.env.BOOTSTRAP_PASSWORD!);
       await page
         .getByRole("button", { name: "Sign in & prepare offline" })
         .tap();
@@ -201,7 +192,7 @@ for (const [engineName, engine, fallback] of [
       const newName = "New customer " + id.slice(0, 8) + " សុភា";
       await expect(page.getByLabel("Name", { exact: true })).toHaveCount(1);
       await input.fill("");
-      await input.pressSequentially(newName, { delay: 0 });
+      await input.pressSequentially(newName, { delay: 65 });
       await expect(
         page.getByText("No matching customer. Keep this name for the sale.", {
           exact: true,

@@ -145,6 +145,10 @@ export function setAnalyticsPreference(allow: boolean) {
   window.dispatchEvent(new Event("shop-analytics-preference"));
   if (failure) throw failure;
 }
+function scheduleFlush() {
+  clearTimeout(timer);
+  timer = setTimeout(() => void flushAnalytics(), 150);
+}
 export function trackAnalytics(
   kind: AnalyticsEvent["kind"],
   details: { productId?: string; resourceId?: string } = {},
@@ -175,14 +179,13 @@ export function trackAnalytics(
       QUEUE,
       JSON.stringify([...pending(), event].slice(-100)),
     );
-    clearTimeout(timer);
-    timer = setTimeout(() => void flushAnalytics(), 150);
+    scheduleFlush();
   } catch {
     /* Analytics must never interrupt shopping or durable cart writes. */
   }
 }
 export async function flushAnalytics(beacon = false) {
-  if (!analyticsAllowed()) return;
+  if ((!beacon && sending) || !analyticsAllowed()) return;
   const batch = pending().slice(0, 25);
   if (!batch.length) return;
   try {
@@ -194,7 +197,6 @@ export async function flushAnalytics(beacon = false) {
       );
       return;
     }
-    if (sending) return;
     sending = true;
     const r = await fetch("/analytics-api/events", {
       method: "POST",
@@ -205,14 +207,13 @@ export async function flushAnalytics(beacon = false) {
     if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) {
       // A successful response also acknowledges deliberately ignored/bot events.
       const ids = new Set(batch.map((e) => e.id));
-      sessionStorage.setItem(
-        QUEUE,
-        JSON.stringify(pending().filter((e) => !ids.has(e.id))),
-      );
+      const remaining = pending().filter((event) => !ids.has(event.id));
+      sessionStorage.setItem(QUEUE, JSON.stringify(remaining));
+      if (remaining.length) scheduleFlush();
     }
   } catch {
     /* Retain the bounded anonymous batch for the next activity/online event. */
   } finally {
-    sending = false;
+    if (!beacon) sending = false;
   }
 }

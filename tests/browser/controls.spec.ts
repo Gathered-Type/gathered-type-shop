@@ -5,16 +5,7 @@ import {
   type Page,
   type APIRequestContext,
 } from "@playwright/test";
-import { readFile, mkdir } from "node:fs/promises";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
+import { mkdir } from "node:fs/promises";
 const shots = ".impeccable/review/controls";
 await mkdir(shots, { recursive: true });
 const origin = {
@@ -24,7 +15,7 @@ const origin = {
 async function login(r: APIRequestContext) {
   const res = await r.post("/api/users/login", {
     headers: origin,
-    data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
+    data: { email: process.env.BOOTSTRAP_EMAIL, password: process.env.BOOTSTRAP_PASSWORD },
   });
   expect(res.ok()).toBe(true);
 }
@@ -363,10 +354,10 @@ test("the shared POS stepper and price menu work after offline reload", async ({
   });
   const page = await context.newPage();
   await page.goto("/pos/index.html");
-  await page.getByLabel("Staff email").fill(env.BOOTSTRAP_EMAIL);
+  await page.getByLabel("Staff email").fill(process.env.BOOTSTRAP_EMAIL!);
   await page
     .getByLabel("Password", { exact: true })
-    .fill(env.BOOTSTRAP_PASSWORD);
+    .fill(process.env.BOOTSTRAP_PASSWORD!);
   await page
     .getByRole("button", { name: "Sign in & prepare offline", exact: true })
     .click();

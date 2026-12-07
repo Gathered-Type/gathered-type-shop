@@ -1,15 +1,8 @@
 import { browserOrigin } from "./shop-fixture";
+import { product as bookFixture } from "../app/fixtures";
+import { uploadTestCover } from "./synthetic-media";
 import { test, expect, chromium, webkit } from "@playwright/test";
-import { readFile, mkdir } from "node:fs/promises";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
+import { mkdir } from "node:fs/promises";
 const headers = { Origin: browserOrigin };
 const shots = ".impeccable/review/pos-ipad/after";
 const sizes = [
@@ -39,19 +32,14 @@ for (const [name, engine] of [
         await request.post("/api/users/login", {
           headers,
           data: {
-            email: env.BOOTSTRAP_EMAIL,
-            password: env.BOOTSTRAP_PASSWORD,
+            email: process.env.BOOTSTRAP_EMAIL,
+            password: process.env.BOOTSTRAP_PASSWORD,
           },
         })
       ).ok(),
     ).toBe(true);
-    const data = await (
-      await request.get("/shop-api/staff", { headers })
-    ).json();
-    const source = data.products.find((p: any) => p.images.length),
-      id = crypto.randomUUID();
-    const product = {
-      ...source,
+    const id = crypto.randomUUID();
+    const product = bookFixture({
       id,
       sku: "BETA-IPAD-" + id,
       title: {
@@ -63,33 +51,22 @@ for (const [name, engine] of [
         en: "Synthetic tablet journey fixture.",
         km: "សៀវភៅសាកល្បង",
       },
+      images: [await uploadTestCover(request, browserOrigin)],
       bookLanguage: "km",
-      active: true,
       visible: [],
       price: 300,
       posPrice: 300,
       taxBps: 0,
-      posTaxBps: 0,
       choices: [300, 200],
       posChoices: [300, 200],
       managed: false,
-      backorder: false,
       barcodes: [],
-      components: [],
-      legacy: undefined,
-      // The copied book's shop prices would disagree with this fixture's one price.
-      localePolicies: undefined,
-      resources: [],
-      version: 1,
-    };
-    expect(
-      (
-        await request.post("/shop-api/operations", {
-          headers,
-          data: { op: "product", data: { product, create: true } },
-        })
-      ).ok(),
-    ).toBe(true);
+    });
+    const created = await request.post("/shop-api/operations", {
+      headers,
+      data: { op: "product", data: { product, create: true } },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
     const b = await engine.launch();
     const c = await b.newContext({
       baseURL: browserOrigin,
@@ -102,10 +79,10 @@ for (const [name, engine] of [
     page.setDefaultTimeout(10000);
     try {
       await page.goto("/pos/index.html");
-      await page.getByLabel("Staff email").fill(env.BOOTSTRAP_EMAIL);
+      await page.getByLabel("Staff email").fill(process.env.BOOTSTRAP_EMAIL!);
       await page
         .getByLabel("Password", { exact: true })
-        .fill(env.BOOTSTRAP_PASSWORD);
+        .fill(process.env.BOOTSTRAP_PASSWORD!);
       await page
         .getByRole("button", { name: "Sign in & prepare offline" })
         .tap();

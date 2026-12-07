@@ -17,6 +17,8 @@
     "typecheck": "node tools/with-site.mjs tsrs --project tsconfig.check.json --noEmit --checkers 2",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:guard": "node --test tests/browser/seed-guard.mjs",
+    "test:e2e:local": "node --env-file=.env --import tsx tests/browser/run.ts",
     "db:migrate": "tsx --env-file-if-exists=.env tools/migrate.ts",
     "payload:migrate": "node tools/with-site.mjs payload migrate",
     "release": "node tools/release.mjs",

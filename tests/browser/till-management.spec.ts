@@ -1,16 +1,7 @@
 import { browserOrigin, posDatabase, posWorkspaceKey } from "./shop-fixture";
 import { test, expect, type Page } from "@playwright/test";
-import { readFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { product } from "../app/fixtures";
-const env = Object.fromEntries(
-  (await readFile(".env", "utf8"))
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
 const headers = { Origin: browserOrigin };
 const shots = ".local/till-management";
 await mkdir(shots, { recursive: true });
@@ -51,7 +42,7 @@ test("shop defaults to sessionless POS with isolated duplicate tabs, durable off
   const r = context.request;
   const login = await r.post("/api/users/login", {
     headers,
-    data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
+    data: { email: process.env.BOOTSTRAP_EMAIL, password: process.env.BOOTSTRAP_PASSWORD },
   });
   expect(login.ok()).toBe(true);
   const state = await (await r.get("/shop-api/staff", { headers })).json();
@@ -109,41 +100,60 @@ test("shop defaults to sessionless POS with isolated duplicate tabs, durable off
       "Allow cashiers to apply discounts",
       { exact: true },
     );
+    const reason = first.getByLabel("Reason", { exact: true });
+    const tillManagement = first.getByLabel("Enable till management", {
+      exact: true,
+    });
+    const settingsLayout = () =>
+      tillManagement.evaluate((field) => {
+        const { left, top, width, height } = field.getBoundingClientRect();
+        return {
+          x: left + scrollX,
+          y: top + scrollY,
+          width,
+          height,
+          fits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+    const desktopLayout = await settingsLayout();
+    expect(desktopLayout.fits).toBe(true);
     await expect(cashierDiscounts).toBeChecked();
     await cashierDiscounts.uncheck();
-    await first
-      .getByLabel("Reason", { exact: true })
-      .fill("Require manager discounts in this test");
+    await reason.fill("Require manager discounts in this test");
     await first
       .getByRole("button", { name: "Save POS & cash settings", exact: true })
       .click();
     await expect(
       first.getByText("POS & cash settings saved.", { exact: true }),
     ).toBeVisible();
+    await expect.poll(settingsLayout).toEqual(desktopLayout);
+    await expect(reason).toHaveValue("");
     expect(
       (await (await r.get("/shop-api/staff", { headers })).json()).policy
         .cashierDiscountsEnabled,
     ).toBe(false);
+    await tillManagement.evaluate((field) =>
+      field.scrollIntoView({ block: "nearest" }),
+    );
+    await first.screenshot({ path: `${shots}/settings-1440.png` });
+    await first.setViewportSize({ width: 390, height: 1000 });
+    const mobileLayout = await settingsLayout();
+    expect(mobileLayout.fits).toBe(true);
     await cashierDiscounts.check();
-    await first
-      .getByLabel("Reason", { exact: true })
-      .fill("Restore cashier discounts");
+    await reason.fill("Restore cashier discounts");
     await first
       .getByRole("button", { name: "Save POS & cash settings", exact: true })
       .click();
     await expect(
       first.getByText("POS & cash settings saved.", { exact: true }),
     ).toBeVisible();
-    for (const width of [1440, 390]) {
-      await first.setViewportSize({ width, height: 1000 });
-      await first.getByLabel("Enable till management").scrollIntoViewIfNeeded();
-      await first.screenshot({ path: `${shots}/settings-${width}.png` });
-      expect(
-        await first.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-    }
+    await expect(reason).toHaveValue("");
+    await expect.poll(settingsLayout).toEqual(mobileLayout);
+    await expect(cashierDiscounts).toBeChecked();
+    await tillManagement.evaluate((field) =>
+      field.scrollIntoView({ block: "nearest" }),
+    );
+    await first.screenshot({ path: `${shots}/settings-390.png` });
     await first.setViewportSize({ width: 1440, height: 1000 });
     await first.goto("/pos/index.html");
     await first

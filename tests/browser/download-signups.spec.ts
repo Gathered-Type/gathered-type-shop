@@ -177,7 +177,9 @@ test("free downloads ask once for a name and phone or email, then open directly"
     );
     await form.getByLabel("លេខទូរស័ព្ទ").fill("12345678");
     await submit.click();
-    await expect(form.getByRole("alert")).toContainText("ចាប់ផ្តើមដោយ 0");
+    await expect(form.getByRole("alert")).toHaveText(
+      testBrand.site.copy.signupPhone.km,
+    );
     await expect(form.getByLabel("លេខទូរស័ព្ទ")).toHaveAttribute(
       "aria-invalid",
       "true",

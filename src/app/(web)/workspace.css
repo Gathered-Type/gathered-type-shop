@@ -338,7 +338,7 @@ html:has(.staff) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.staff .table-wrap {
+:is(.staff, .staff-stock-dialog) .table-wrap {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
@@ -347,14 +347,14 @@ html:has(.staff) {
   border-radius: 10px;
   background: #fff;
 }
-.staff .table-wrap table {
+:is(.staff, .staff-stock-dialog) .table-wrap table {
   width: 100%;
   min-width: 680px;
   border-collapse: collapse;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.staff .table-wrap th {
+:is(.staff, .staff-stock-dialog) .table-wrap th {
   padding: 14px 16px;
   background: #f7f8f9;
   border-bottom: 1px solid #dfe1e5;
@@ -363,29 +363,32 @@ html:has(.staff) {
   font-size: 12px;
   font-weight: 600;
 }
-.staff .table-wrap td {
+:is(.staff, .staff-stock-dialog) .table-wrap td {
   padding: 14px 16px;
   border-bottom: 1px solid #e9ecea;
   vertical-align: middle;
   line-height: 1.6;
 }
-.staff .table-wrap tbody tr:last-child td {
+:is(.staff, .staff-stock-dialog) .table-wrap tbody tr:last-child td {
   border-bottom: 0;
 }
-.staff .table-wrap tbody tr:hover {
+:is(.staff, .staff-stock-dialog) .table-wrap tbody tr:hover {
   background: #fafbfa;
 }
-.staff .table-wrap td .text-button {
+:is(.staff, .staff-stock-dialog) .table-wrap td .text-button {
   min-height: 44px;
 }
-.staff .table-wrap td small {
+:is(.staff, .staff-stock-dialog) .table-wrap td small {
   display: block;
   color: #60636a;
   font-size: 12px;
 }
-.staff .table-wrap code {
+:is(.staff, .staff-stock-dialog) .table-wrap code {
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+.staff-stock-dialog .table-wrap :is(th, td):nth-child(2) {
+  text-align: end;
 }
 :is(.staff, .staff-modal)
   .ui-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
@@ -1618,7 +1621,7 @@ html:has(.staff) {
   width: 23%;
 }
 .customer-table col:nth-child(3) {
-  width: 10%;
+  width: max(10%, 96px);
 }
 .customer-table col:nth-child(4) {
   width: 21%;
@@ -2577,13 +2580,16 @@ button.catalog-book-title:focus-visible {
   color: var(--foreground);
 }
 
-.staff .staff-catalog th:nth-child(n + 3):nth-child(-n + 7) .staff-sort-button {
-  justify-content: flex-start;
+.staff
+  :is(
+    .staff-catalog th:nth-child(n + 3):nth-child(-n + 7),
+    .customer-table th:nth-child(3),
+    .customer-table th:nth-child(4),
+    .staff-sales-report th:not(:first-child)
+  )
+  .staff-sort-button {
   flex-direction: row-reverse;
-}
-
-.staff .customer-table th:nth-child(3) .staff-sort-button,
-.staff .customer-table th:nth-child(4) .staff-sort-button {
-  justify-content: flex-start;
-  flex-direction: row-reverse;
+  & > span {
+    text-align: end;
+  }
 }

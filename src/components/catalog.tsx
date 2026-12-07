@@ -24,8 +24,13 @@ import { titleOf } from "@/domain/types";
 import { formatMoney } from "@/domain/money";
 import { isOrderable } from "@/domain/catalog";
 import { words } from "./i18n";
+import { donationText } from "@/domain/donation";
+import { useSelection } from "./selection";
 import { SelectionToggle } from "./selection-toggle";
 import { NewBookBadge } from "./new-book-badge";
+
+const catalogActionClass =
+  "catalog-buy border-primary bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground hover:bg-[var(--catalog-action-hover)] disabled:border-input disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100";
 
 export function Catalog({
   products,
@@ -44,6 +49,8 @@ export function Catalog({
 }) {
   const w = words[locale],
     km = locale === "km";
+  const { donationMode } = useSelection(locale);
+  const donation = donationText(locale);
   const params = useSearchParams(),
     pathname = usePathname();
   const query = params.get("q") || "";
@@ -294,7 +301,7 @@ export function Catalog({
                 {newBooks.has(product.id) ? (
                   <NewBookBadge locale={locale} />
                 ) : null}
-                <SelectionToggle product={product} locale={locale} />
+                <SelectionToggle product={product} locale={locale} className="rounded-full" />
                 <Link
                   href={`/${locale}/product/${product.slug[locale] || product.slug.en}`}
                   className="book-cover"
@@ -320,15 +327,20 @@ export function Catalog({
                     {titleOf(product, locale)}
                   </Link>
                 </h3>
-                <span>
-                  {product.ebookOnly
-                    ? w.freeEbook
-                    : product.price === 0
-                      ? w.free
-                      : formatMoney(product.price)}
-                </span>
+                <p className="book-price">
+                  {product.ebookOnly || product.price === 0 ? (
+                    <span>
+                      {product.ebookOnly ? w.freeEbook : w.free}
+                    </span>
+                  ) : (
+                    <>
+                      <strong><bdi>{formatMoney(product.price)}</bdi></strong>
+                      {donationMode ? <span>{donation("donation")}</span> : null}
+                    </>
+                  )}
+                </p>
                 {product.ebookOnly ? (
-                  <Button asChild variant="outline" className="catalog-buy">
+                  <Button asChild variant="outline" className={catalogActionClass}>
                     <Link
                       href={`/${locale}/product/${product.slug[locale] || product.slug.en}`}
                     >
@@ -339,7 +351,7 @@ export function Catalog({
                 ) : (
                   <Button
                     variant="outline"
-                    className="catalog-buy"
+                    className={catalogActionClass}
                     disabled={!isOrderable(product)}
                     onClick={() => {
                       try {
@@ -361,8 +373,8 @@ export function Catalog({
                   >
                     {isOrderable(product) ? (
                       <>
-                        {w.buy}
-                        <ArrowRight size={16} />
+                        {donationMode ? donation("orderNow") : w.buy}
+                        <ArrowRight size={16} aria-hidden />
                       </>
                     ) : (
                       w.unavailable

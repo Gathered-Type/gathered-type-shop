@@ -37,6 +37,13 @@ Set the application environment in your host before running migrations or starti
 
 The storefront supports English and Khmer on a single origin. Set both `SHOP_EN_URL` and `SHOP_KM_URL` for separate hosts. Set `SHOP_STOREFRONT_LOCALES=es` to enable the Spanish storefront, and `SHOP_STOREFRONT_DEFAULT=es` to open it on the application origin. Use settings for staff and POS language preferences. The commerce model uses USD, with optional KHR cash handling and support for ABA PayWay where configured.
 
+Under **Staff → Settings → Storefront**, enable **Donation mode** to use donation
+wording on the storefront, at the POS, and in customer emails and receipts.
+Book amounts and payment methods follow the usual shop settings. To apply the
+wording to a prepared till, open **Setup → Refresh this POS** while online.
+Completed transactions keep their original wording. Choose **No tax** under
+**Staff → Settings → Tax** if the shop should charge no tax.
+
 To change the storefront name, icons, and POS name, edit `src/site-pack/defaults.json` and replace the corresponding files in `src/site-pack/assets/`. Rebuild the app to update POS release assets. Shop contact and receipt details are editable from Staff. See [.env.example](.env.example) for optional integrations. Finance report delivery, audience synchronization, and Google Analytics need explicit configuration.
 
 ## Upgrading an existing installation
@@ -88,7 +95,37 @@ Run `pnpm test:build` and `pnpm typecheck`. Create a distinct database ending in
 TEST_DATABASE_URL=postgres://shop:local-shop-only@127.0.0.1:55432/shop_test pnpm test
 ```
 
-The database tests recreate tables in that database. Use a disposable local shop and an isolated Mailpit when running browser checks. `pnpm mockups:test` runs the Rust renderer tests.
+The database tests recreate tables in that database. `pnpm mockups:test` runs the Rust renderer tests.
+
+### Browser checks
+
+Use an isolated Mailpit and a fresh local PostgreSQL database ending in
+`_test`, separate from the Vitest database. Set `APP_ENV=local`,
+`PAYMENT_PROVIDER=mock` and `DATABASE_URL` in `.env`. Use the literal host
+`127.0.0.1` in the database URL and an explicit port in the app URL, for
+example `APP_URL=http://127.0.0.1:3210`. Set `PLAYWRIGHT_BASE_URL` to the
+same origin if it is set, and `PLAYWRIGHT_MAILPIT_URL` to the Mailpit web
+origin if it runs on a different port.
+
+After starting PostgreSQL and Mailpit, run these commands at the checkout root:
+
+```sh
+pnpm release
+pnpm seed
+pnpm mockups:build
+pnpm build
+pnpm exec playwright install chromium webkit
+pnpm test:e2e:local
+```
+
+The launcher starts its own built shop, verifies its database and seeds the
+empty catalog with invented books, covers, a download and policy pages. It runs
+Playwright against that process and stops it afterward. Leave the app port free.
+The tests create orders and change settings. Recreate the browser test database
+and run `pnpm release` and `pnpm seed` before each fresh run. To pass a
+Playwright filter or reporter, append it to `pnpm test:e2e:local`.
+Run `pnpm test:e2e:guard` after building to check that the launcher refuses
+to seed an existing listener.
 
 ## License
 

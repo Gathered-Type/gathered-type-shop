@@ -1,4 +1,4 @@
-import brand from "@/domain/brand.json";
+import brand from "@/domain/brand.json" with { type: "json" };
 import type { Product } from "./types";
 import { bookResources, resourceUrl, type VerifiedReadingFiles } from "./book-resources";
 

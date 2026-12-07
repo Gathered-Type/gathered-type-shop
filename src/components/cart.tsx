@@ -12,6 +12,7 @@ import { api, loadCart, saveCart } from "./shop";
 import { useSelection } from "./selection";
 import { PendingOrders } from "./your-orders";
 import { words } from "./i18n";
+import { donationText } from "@/domain/donation";
 import {
   commerceText,
   quantityTranslations,
@@ -30,17 +31,19 @@ export function Cart({
   locale: Locale;
   display?: CommerceLocale;
 }) {
-  const { copy: channelCopy, mode } = useSelection(locale);
+  const { copy: channelCopy, mode, donationMode } = useSelection(locale);
   const copy = display
     ? { ...channelCopy, ...display.messages[mode], ...display.commerce.selection[mode] }
     : channelCopy;
   const text = commerceText(locale, display);
+  const donation = donationText(locale, display);
   const code = display?.code || locale;
   const w = { ...words[locale], ...display?.commerce.words },
     [items, setItems] = useState<CartItem[]>([]),
     [ready, setReady] = useState(false),
     [quote, setQuote] = useState<Quote | null>(null),
     [error, setError] = useState("");
+  const checkout = donationMode ? donation("continue") : w.checkout;
   useEffect(() => {
     setItems(loadCart());
     setReady(true);
@@ -91,7 +94,7 @@ export function Cart({
         {w.back}
       </Link>
       <h1>{copy.name}</h1>
-      <p className="selection-help">{copy.help}</p>
+      <p className="selection-help">{donationMode ? donation("selectionHelp") : copy.help}</p>
       {ready ? <PendingOrders locale={locale} display={display} /> : null}
       {!ready ? (
         <LoadingRegion
@@ -131,7 +134,7 @@ export function Cart({
                         name.text
                       )}
                     </h2>
-                    {p ? (
+                    {p && (!donationMode || p.ebookOnly) ? (
                       <p className="cart-unit-price">
                         {p.ebookOnly ? (
                           w.freeEbook
@@ -167,6 +170,8 @@ export function Cart({
                         item={item}
                         product={p}
                         locale={locale}
+                        display={display}
+                        donationMode={donationMode}
                         onRequest={() => {
                           const href = `/${code}/checkout?sponsor=${encodeURIComponent(item.productId)}`;
                           startStorefrontNavigation(href);
@@ -203,7 +208,7 @@ export function Cart({
             <p>
               {quote?.requiresSponsorship
                 ? text("Requested subtotal", "សរុបដែលបានស្នើ")
-                : text("Books subtotal", "សរុបតម្លៃសៀវភៅ")}{" "}
+                : donationMode ? donation("booksSubtotal") : text("Books subtotal", "សរុបតម្លៃសៀវភៅ")}{" "}
               {quote || error ? (
                 <strong>{quote ? formatMoney(quote.total) : "—"}</strong>
               ) : (
@@ -217,17 +222,19 @@ export function Cart({
               )}
               <br />
               <small>
-                {text("Pickup or delivery is selected at checkout.", "ជ្រើសរើសការមកយក ឬការដឹកជញ្ជូននៅពេលទូទាត់។")}
+                {donationMode
+                  ? donation("collectionHelp")
+                  : text("Pickup or delivery is selected at checkout.", "ជ្រើសរើសការមកយក ឬការដឹកជញ្ជូននៅពេលទូទាត់។")}
               </small>
             </p>
             {quote ? (
               <Link className="button" href={`/${code}/checkout`}>
-                {w.checkout}
+                {checkout}
                 <ArrowRight size={17} />
               </Link>
             ) : (
               <Button variant="default" className="button" disabled>
-                {w.checkout}
+                {checkout}
               </Button>
             )}
             {items.some((item) => products.some((p) => p.id === item.productId && sponsorshipEligible(p))) ? (

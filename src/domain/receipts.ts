@@ -1,10 +1,14 @@
 import brand from "@/domain/brand.json" with { type: "json" };
 import { z } from "zod";
 import type { Cash, Locale, Order } from "./types";
+import { donationText } from "./donation";
+import { commerceText, type CommerceLocale } from "./storefront-localization";
+
+export type ReceiptDocumentKind = "receipt" | "invoice" | "summary";
 
 export function receiptDocumentKind<
   T extends Pick<Order, "payment" | "state" | "sponsorship">,
->(o: T) {
+>(o: T): ReceiptDocumentKind {
   if (["confirmed", "partially-refunded", "refunded"].includes(o.payment))
     return "receipt";
   if (
@@ -13,6 +17,24 @@ export function receiptDocumentKind<
   )
     return "summary";
   return "invoice";
+}
+
+export function receiptDocumentTitle(
+  kind: ReceiptDocumentKind,
+  locale: Locale,
+  display?: CommerceLocale,
+  donationMode = false,
+  total = 0,
+) {
+  const t = commerceText(locale, display);
+  if (donationMode) {
+    const donation = donationText(locale, display);
+    if (kind === "receipt") return donation(total > 0 ? "receipt" : "freeReceipt");
+    return donation(kind === "invoice" ? "invoice" : "summary");
+  }
+  if (kind === "receipt") return t("Sales receipt", "បង្កាន់ដៃលក់");
+  if (kind === "invoice") return t("Invoice", "វិក្កយបត្រ");
+  return t("Order summary", "សេចក្តីសង្ខេបការបញ្ជាទិញ");
 }
 
 export function receiptPaymentMethod(

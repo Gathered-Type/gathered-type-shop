@@ -1,7 +1,8 @@
 import brand from "@/domain/brand.json";
 import { commerceText, type CommerceLocale } from "@/domain/storefront-localization";
 import type { Cash, Customer, Locale, Quote } from "@/domain/types";
-import { receiptPaymentMethod, type ReceiptIdentity } from "@/domain/receipts";
+import { receiptDocumentTitle, receiptPaymentMethod, type ReceiptDocumentKind, type ReceiptIdentity } from "@/domain/receipts";
+import { donationText } from "@/domain/donation";
 import { formatMoney } from "@/domain/money";
 import { taxLabel, taxSummary } from "@/domain/tax";
 
@@ -20,6 +21,7 @@ export function SalesReceipt({
   refunded = 0,
   locale = "en",
   display,
+  donationMode = false,
 }: {
   identity?: ReceiptIdentity | null;
   reference: string;
@@ -30,14 +32,17 @@ export function SalesReceipt({
   paid: boolean;
   method?: string;
   externalPaymentLabel?: string;
-  documentKind?: "receipt" | "invoice" | "summary";
+  documentKind?: ReceiptDocumentKind;
   cancelled?: boolean;
   refunded?: number;
   locale?: Locale;
   display?: CommerceLocale;
+  donationMode?: boolean;
 }) {
   const store = identity;
   const t = commerceText(locale, display);
+  const donation = donationText(locale, display);
+  const hasDonation = donationMode && quote.total > 0;
   const tax = taxLabel(quote);
   const kind = documentKind ?? (paid ? "receipt" : cancelled ? "summary" : "invoice");
   return (
@@ -72,10 +77,7 @@ export function SalesReceipt({
         </div>
         <div className="sales-receipt-reference">
           <h1>
-            {t(
-              kind === "receipt" ? "Sales receipt" : kind === "invoice" ? "Invoice" : "Order summary",
-              kind === "receipt" ? "បង្កាន់ដៃលក់" : kind === "invoice" ? "វិក្កយបត្រ" : "សេចក្តីសង្ខេបការបញ្ជាទិញ",
-            )}
+            {receiptDocumentTitle(kind, locale, display, donationMode, quote.total)}
           </h1>
           <p className="receipt-reference">{reference}</p>
           <p>
@@ -96,7 +98,7 @@ export function SalesReceipt({
       </header>
       {customer && [customer.name, customer.phone, customer.organization, customer.address].some(Boolean) ? (
         <section className="sales-receipt-customer">
-          <h3>{t("Customer", "អតិថិជន")}</h3>
+          <h3>{hasDonation ? donation("donor") : t("Customer", "អតិថិជន")}</h3>
           {[customer.name, customer.organization, customer.phone, customer.address, customer.city]
             .filter(Boolean)
             .map((v, i) => (
@@ -109,7 +111,7 @@ export function SalesReceipt({
           <tr>
             <th>{t("Book / item", "សៀវភៅ / ទំនិញ")}</th>
             <th>{t("Qty", "ចំនួន")}</th>
-            <th>{t("Unit price", "តម្លៃឯកតា")}</th>
+            <th>{hasDonation ? donation("perItem") : t("Unit price", "តម្លៃឯកតា")}</th>
             <th>{t("Amount", "ចំនួនទឹកប្រាក់")}</th>
           </tr>
         </thead>
@@ -187,7 +189,7 @@ export function SalesReceipt({
             </div>
           ) : null}
           <div className="sales-receipt-total">
-            <dt>{t("Total", "សរុប")} (USD)</dt>
+            <dt>{hasDonation ? donation("total") : t("Total", "សរុប")} (USD)</dt>
             <dd>{formatMoney(quote.total)}</dd>
           </div>
           {refunded ? (

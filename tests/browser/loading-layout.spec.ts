@@ -2,6 +2,7 @@ import { cartKey, orderHistoryKey } from "./shop-fixture";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
+import type { Product } from "../../src/domain/types";
 import { originalReceiptIdentity } from "../../src/server/receipt-identity";
 import { stabilityOrder } from "./staff-stability-fixtures";
 import {
@@ -297,7 +298,8 @@ for (const width of staffWidths) {
             ".workspace-head h1",
             ".book-share-report-head",
             ".book-share-filters",
-            ".book-share-filters + .book-share-tabs",
+            "[aria-label='Book Share reporting'] .staff-list-sort",
+            "[aria-label='Book Share reporting'] .book-share-tabs",
           ],
           matches: [
             [
@@ -418,10 +420,20 @@ const staffCases: DataCase[] = [
     path: "/staff",
     endpoint: "/shop-api/stock-movements",
     open: async (page) => {
+      const response = await page.request.get("/shop-api/catalog");
+      expect(response.ok()).toBe(true);
+      const { products }: { products: Product[] } = await response.json();
+      const book = products.find(
+        (item) => item.managed && (item.available ?? 0) > 0,
+      );
+      expect(
+        book,
+        "The browser catalog needs a stocked print book.",
+      ).toBeDefined();
       await workspace(page, "Catalog");
       await page
-        .locator(".catalog-search input")
-        .fill("BETA-OPS", { timeout: 30_000 });
+        .getByRole("searchbox", { name: "Search catalog" })
+        .fill(book!.sku);
       await page
         .getByRole("button", { name: "Update stock", exact: true })
         .first()

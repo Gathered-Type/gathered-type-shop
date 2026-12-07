@@ -7,16 +7,19 @@ import { titleOf } from "@/domain/types";
 import { isOrderable } from "@/domain/catalog";
 import { useSelection } from "./selection";
 import { loadCart, saveCart } from "./selection-store";
+import { cn } from "@/lib/utils";
 
 export function SelectionToggle({
   product,
   locale,
   showLabel = false,
   localization,
+  className,
 }: {
   product: Product;
   locale: Locale;
   showLabel?: boolean;
+  className?: string;
   localization?: {
     cart: { add: string; remove: string };
     favorites: { add: string; remove: string };
@@ -35,7 +38,7 @@ export function SelectionToggle({
       <Button
         variant={showLabel ? "outline" : "ghost"}
         type="button"
-        className={`selection-toggle ${showLabel ? "is-labelled" : ""} ${saved ? "is-saved" : ""}`}
+        className={cn("selection-toggle", showLabel && "is-labelled", saved && "is-saved", className)}
         aria-label={`${label}: ${localization?.title || titleOf(product, locale)}`}
         aria-pressed={mode === "favorites" ? saved : undefined}
         disabled={!saved && !isOrderable(product)}

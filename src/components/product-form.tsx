@@ -14,6 +14,7 @@ import { formatMoney } from "@/domain/money";
 import { words } from "./i18n";
 import { BookResources } from "./book-resources";
 import { bookResources } from "@/domain/book-resources";
+import { donationText } from "@/domain/donation";
 export function ProductForm({
   product: p,
   locale,
@@ -25,7 +26,8 @@ export function ProductForm({
 }) {
   const w = words[locale],
     km = locale === "km";
-  const { mode, copy } = useSelection(locale);
+  const { mode, copy, donationMode } = useSelection(locale);
+  const donation = donationText(locale);
   const [quantity, setQuantity] = useState(1),
     [added, setAdded] = useState(false),
     [error, setError] = useState("");
@@ -78,7 +80,12 @@ export function ProductForm({
   return (
     <div className="product-form" data-analytics-product={p.id}>
       <p className="product-price">
-        {p.price === 0 ? w.free : formatMoney(p.price)}
+        {p.price === 0 ? w.free : (
+          <>
+            {donationMode ? `${donation("perBook")} · ` : ""}
+            {formatMoney(p.price)}
+          </>
+        )}
       </p>
       <div className="product-actions">
         <div className="quantity-label">
@@ -97,7 +104,7 @@ export function ProductForm({
           className="button"
           onClick={() => add(true)}
         >
-          {unavailable ? w.unavailable : w.buy}
+          {unavailable ? w.unavailable : donationMode ? donation("orderNow") : w.buy}
         </Button>
         <Button
           variant="secondary"
@@ -123,7 +130,11 @@ export function ProductForm({
       {sponsorshipEligible(p) ? (
         <section className="sponsorship-entry">
           <p>
-            {km
+            {donationMode
+              ? km
+                ? "ត្រូវការជំនួយជាមួយការបរិច្ចាគសម្រាប់សៀវភៅនេះ?"
+                : "Need help with the donation amount for this book?"
+              : km
               ? "ត្រូវការជំនួយសម្រាប់ទិញសៀវភៅនេះ?"
               : "Need help with the cost of this book?"}
           </p>

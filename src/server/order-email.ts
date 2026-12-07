@@ -1,5 +1,6 @@
 import brand from "@/server/installation.json";
 import { commerceText } from "@/domain/storefront-localization";
+import { donationText } from "@/domain/donation";
 import { orderDocumentLocale } from "./storefront-localization";
 import {
   defaultSponsorshipEmailSettings,
@@ -36,6 +37,8 @@ export function orderEmail(
   const directions = pickupDirections(pickup.address);
   const display = s ? undefined : orderDocumentLocale(o);
   const t = commerceText(o.locale, display);
+  const donation = donationText(o.locale, display);
+  const hasDonation = o.donation_mode && o.quote.total > 0;
   let title = t("Order received", "បានទទួលការបញ្ជាទិញ");
   let intro = t(
     "We received your order. Open it below to check payment and collection or delivery details.",
@@ -70,26 +73,26 @@ export function orderEmail(
       title =
         o.quote.total === 0
           ? t("Free order confirmed", "បានបញ្ជាក់ការបញ្ជាទិញឥតគិតថ្លៃ")
-          : t("Payment received — your receipt", "បានទទួលការទូទាត់ — បង្កាន់ដៃរបស់អ្នក");
+          : hasDonation ? donation("received") : t("Payment received — your receipt", "បានទទួលការទូទាត់ — បង្កាន់ដៃរបស់អ្នក");
       intro =
         o.quote.total === 0
           ? t(
               "Your free order is confirmed. No payment is required. Open your order for collection or delivery details.",
               "ការបញ្ជាទិញឥតគិតថ្លៃរបស់អ្នកត្រូវបានបញ្ជាក់។ មិនត្រូវការបង់ប្រាក់ទេ។ សូមបើកមើលព័ត៌មានការទទួលទំនិញ។",
             )
-          : t(
+          : hasDonation ? donation("emailThanks") : t(
               "Thank you. Your payment has been recorded. Open your order for collection or delivery details.",
               "សូមអរគុណ។ ការទូទាត់របស់អ្នកត្រូវបានកត់ត្រា។ សូមបើកមើលព័ត៌មានការទទួលទំនិញ។",
             );
     } else {
-      title = t("Order received — payment due", "បានទទួលការបញ្ជាទិញ — រង់ចាំការទូទាត់");
+      title = hasDonation ? donation("emailPending") : t("Order received — payment due", "បានទទួលការបញ្ជាទិញ — រង់ចាំការទូទាត់");
     }
   }
   if (stage === "paid" && copy) {
     title = copy.heading;
     intro = copy.message;
   }
-  const category = s ? "Sponsorship" : display ? t("Order", "ការបញ្ជាទិញ") : "Order";
+  const category = s ? "Sponsorship" : hasDonation ? donation("donation") : display ? t("Order", "ការបញ្ជាទិញ") : "Order";
   const subject = `${km || (s && !title.toLowerCase().includes("sponsorship")) ? category + " · " : ""}${title} · ${o.reference} | ${shop.displayName}`;
   const expiry =
     event.startsWith("sponsorship-offer-") && s?.expiresAt
@@ -100,7 +103,7 @@ export function orderEmail(
   const kind = receiptDocumentKind(o);
   const payment =
     kind === "receipt"
-      ? t(
+      ? o.donation_mode ? donation(hasDonation ? "attachedReceipt" : "attachedFreeReceipt") : t(
           "Payment received. Balance due: $0.00. Your paid sales receipt is attached.",
           "បានទទួលការទូទាត់។ ប្រាក់នៅជំពាក់: $0.00។ បង្កាន់ដៃលក់ត្រូវបានភ្ជាប់។",
         )
@@ -121,7 +124,7 @@ export function orderEmail(
   details.push([
     event === "sponsorship-requested"
       ? t("Requested total (not yet approved)", "សរុបដែលស្នើសុំ (មិនទាន់អនុម័ត)")
-      : t("Total", "សរុប"),
+      : hasDonation ? donation("total") : t("Total", "សរុប"),
     formatMoney(o.quote.total),
   ]);
   if (o.refunded) details.push([t("Refund recorded", "ប្រាក់ដែលបានបង្វិល"), formatMoney(o.refunded)]);

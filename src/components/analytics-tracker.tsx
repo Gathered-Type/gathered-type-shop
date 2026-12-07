@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { storefrontNavigationEvent } from "./navigation-progress";
 import {
   flushAnalytics,
   publicAnalyticsPage,
@@ -30,16 +31,23 @@ export function AnalyticsTracker() {
         });
     };
     const online = () => void flushAnalytics();
+    const handoff = () => {
+      if (publicAnalyticsPage(location.pathname)) void flushAnalytics(true);
+    };
     const visibility = () => {
-      if (document.visibilityState === "hidden") void flushAnalytics(true);
+      if (document.visibilityState === "hidden") handoff();
     };
     document.addEventListener("click", click);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", handoff);
+    window.addEventListener(storefrontNavigationEvent, handoff);
     return () => {
       document.removeEventListener("click", click);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", handoff);
+      window.removeEventListener(storefrontNavigationEvent, handoff);
     };
   }, []);
   return null;

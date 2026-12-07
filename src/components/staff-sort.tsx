@@ -9,6 +9,28 @@ import {
 } from "@/domain/list-sorting";
 import { SelectField } from "./ui/select-field";
 import { Button } from "./ui/button";
+import { SkeletonText } from "./ui/loading";
+
+const sortHeadingButton =
+  "staff-sort-button min-h-12 w-full justify-start gap-1.5 rounded-none px-4 py-2.5 text-xs font-semibold leading-normal focus-visible:ring-2 focus-visible:ring-inset [&_svg]:size-3.5";
+
+export function StaffSortHeaderSkeleton({ label }: { label: string }) {
+  return (
+    <th scope="col" className="staff-sort-heading">
+      <Button
+        variant="ghost"
+        size="inline"
+        className={sortHeadingButton}
+        disabled
+      >
+        <span>
+          <SkeletonText>{label}</SkeletonText>
+        </span>
+        <ArrowUpDown className="invisible" aria-hidden="true" />
+      </Button>
+    </th>
+  );
+}
 
 function StaffSortHeader({
   field,
@@ -51,7 +73,7 @@ function StaffSortHeader({
         type="button"
         variant="ghost"
         size="inline"
-        className="staff-sort-button min-h-12 w-full justify-start gap-1.5 rounded-none px-4 py-2.5 text-xs font-semibold leading-normal focus-visible:ring-2 focus-visible:ring-inset [&_svg]:size-3.5"
+        className={sortHeadingButton}
         aria-label={`${label}: sort ${next === "asc" ? "ascending" : "descending"}`}
         onClick={() => {
           focus.current = field;

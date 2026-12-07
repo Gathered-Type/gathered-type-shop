@@ -3622,6 +3622,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
         ) : null}
         {stockProduct && tab === "Catalog" ? (
           <StaffDialog
+            className="staff-stock-dialog"
             title={
               canUpdateStock(stockProduct) ? "Update stock" : "Stock history"
             }

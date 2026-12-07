@@ -784,6 +784,7 @@ test("opening balance leaves shop stock unchanged and voiding a stock delivery r
   await page.getByRole("button", { name: "Review delivery" }).click();
   await expect(page.getByRole("cell", { name: "$3.25" })).toBeVisible();
   await page.getByRole("button", { name: "Save opening balance" }).click();
+  await expect(page).toHaveURL(/#resellers\/deliveries\/[^/]+$/);
   await expect(
     page.getByRole("heading", { name: "Opening balance" }),
   ).toBeVisible();
@@ -1932,6 +1933,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
       await expect(page.getByText("$2.95", { exact: true })).toBeVisible();
       await shot(page, "rehearsal-opening");
       await page.getByRole("button", { name: "Save opening balance" }).click();
+      await expect(page).toHaveURL(/#resellers\/deliveries\/[^/]+$/);
       await expect(
         page.getByRole("heading", { name: "Opening balance" }),
       ).toBeVisible();
@@ -1965,8 +1967,8 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
       const deliveryId = new URL(page.url()).hash.split("/").at(-1)!;
       drop = (await detail(admin, deliveryId)).delivery;
       expect(drop.lines.reduce((sum, line) => sum + line.quantity, 0)).toBe(35);
-      expect(drop.retailTotal).toBe(6350);
-      expect(drop.taxEstimate).toMatchObject({ total: 4519, tax: 0 });
+      expect(drop.retailTotal).toBe(6570);
+      expect(drop.taxEstimate).toMatchObject({ total: 4673, tax: 0 });
       expect(await shopQuantities()).toEqual(expectedShop);
       expect((await stock(admin, bundle.id)) ?? 0).toBe(0);
 
@@ -2332,7 +2334,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
         32,
       );
       expect(holdingRows.reduce((sum, row) => sum + Number(row[11]), 0)).toBe(
-        3596,
+        3708,
       );
       const ledger = await downloadEvidence(
         page,

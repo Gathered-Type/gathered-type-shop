@@ -87,6 +87,7 @@ it("flags the inclusive threshold and keeps out-of-stock, digital, unmanaged and
 
 it("fills old saved settings with enabled hiding, the 100-copy threshold and download signups", () => {
   expect(normalizeStorefrontSettings()).toEqual({
+    donationMode: false,
     selectionMode: "favorites",
     hideOutOfStock: true,
     lowStockThreshold: 100,

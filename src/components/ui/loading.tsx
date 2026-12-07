@@ -154,6 +154,7 @@ export function SkeletonDataTable({
   columns,
   rows = 2,
   rowHeading = false,
+  renderHeader,
 }: {
   label: string;
   className?: string;
@@ -164,17 +165,22 @@ export function SkeletonDataTable({
   ])[];
   rows?: number;
   rowHeading?: boolean;
+  renderHeader?: (heading: string) => ReactNode;
 }) {
   return (
     <TableRegion label={label}>
       <table className={className}>
         <thead>
           <tr>
-            {columns.map(([heading]) => (
-              <th key={heading}>
-                <SkeletonText>{heading}</SkeletonText>
-              </th>
-            ))}
+            {columns.map(([heading]) =>
+              renderHeader ? (
+                renderHeader(heading)
+              ) : (
+                <th key={heading}>
+                  <SkeletonText>{heading}</SkeletonText>
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>

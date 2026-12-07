@@ -161,6 +161,7 @@ export type Order = {
   channel: string;
   locale: Locale;
   display_locale?: string | null;
+  donation_mode?: boolean;
   customer: Customer;
   quote: Quote;
   payment: string;

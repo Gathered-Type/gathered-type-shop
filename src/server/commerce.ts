@@ -868,8 +868,9 @@ export async function placeOrder(
         "Order reference prefix must be two uppercase letters or digits",
       );
     const reference = `${prefix}-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const { donationMode } = await storefrontSettings(db);
     const { rows } = await db.query(
-      "INSERT INTO shop.orders(id,reference,idempotency_key,request_hash,token_hash,channel,locale,customer,quote,payment,method,receipt,display_locale) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'unpaid',$10,$11,$12) RETURNING *",
+      "INSERT INTO shop.orders(id,reference,idempotency_key,request_hash,token_hash,channel,locale,customer,quote,payment,method,receipt,display_locale,donation_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'unpaid',$10,$11,$12,$13) RETURNING *",
       [
         id,
         reference,
@@ -883,6 +884,7 @@ export async function placeOrder(
         q.total === 0 ? "free" : input.payment,
         JSON.stringify(await receiptIdentity(db)),
         input.displayLocale || null,
+        donationMode,
       ],
     );
     await db.query("UPDATE shop.orders SET support_basis=$2 WHERE id=$1", [
@@ -1222,6 +1224,7 @@ export async function posCatalog(a: Actor, deviceId: string) {
     legacyReceipt: originalReceiptIdentity,
     changeCurrency: currentPolicy.changeCurrency,
     khmerSearchEnabled: storefront.khmerSearchEnabled,
+    donationMode: storefront.donationMode,
     khmerSearchWords: catalogSearchWords(
       products,
       storefront.khmerSearchEnabled,
@@ -1386,7 +1389,7 @@ export async function importOfflineSale(sale: OfflineSale, a: Actor) {
         .filter(Boolean)
         .join("; ") || null;
     await db.query(
-      "INSERT INTO shop.orders(id,reference,idempotency_key,request_hash,token_hash,channel,locale,customer,quote,payment,fulfillment,method,cash,exception,created_at,receipt) VALUES($1,$2,$3,$4,$5,'pos','en',$6,$7,'confirmed','collected','cash',$8,$9,$10,$11)",
+      "INSERT INTO shop.orders(id,reference,idempotency_key,request_hash,token_hash,channel,locale,customer,quote,payment,fulfillment,method,cash,exception,created_at,receipt,donation_mode) VALUES($1,$2,$3,$4,$5,'pos','en',$6,$7,'confirmed','collected','cash',$8,$9,$10,$11,$12)",
       [
         id,
         reference,
@@ -1402,6 +1405,7 @@ export async function importOfflineSale(sale: OfflineSale, a: Actor) {
         exception,
         sale.occurredAt,
         c.policy.receipt ? JSON.stringify(c.policy.receipt) : null,
+        c.policy.donationMode === true,
       ],
     );
     await db.query("UPDATE shop.orders SET support_basis=$2 WHERE id=$1", [
@@ -1511,6 +1515,11 @@ export async function staffOperation(
     if (op === "storefront-settings") {
       requireRole(a, ["admin", "manager"]);
       if (
+        data.donationMode !== undefined &&
+        typeof data.donationMode !== "boolean"
+      )
+        throw new ShopError("Choose whether to enable donation mode.");
+      if (
         data.selectionMode !== undefined &&
         !["favorites", "cart"].includes(data.selectionMode)
       )
@@ -1546,6 +1555,9 @@ export async function staffOperation(
       // Older clients changing selection style preserve the inventory settings.
       const settings = {
         ...before,
+        ...(data.donationMode !== undefined
+          ? { donationMode: data.donationMode }
+          : {}),
         ...(data.selectionMode !== undefined
           ? { selectionMode: data.selectionMode }
           : {}),

@@ -241,7 +241,7 @@ export function StaffSettings({
             <>
               <h2>Storefront</h2>
               <p className="settings-note">
-                How readers browse and choose books in both shops.
+                How readers browse and order books, including wording shared with the POS.
               </p>
               <Form
                 key={JSON.stringify(data.storefront)}
@@ -257,8 +257,12 @@ export function StaffSettings({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const form = new FormData(e.currentTarget);
+                  const donationMode = form.has("donationMode");
                   const saved = await op("storefront-settings", {
                     selectionMode: form.get("selectionMode"),
+                    ...(donationMode !== (data.storefront?.donationMode === true)
+                      ? { donationMode }
+                      : {}),
                     hideOutOfStock: form.has("hideOutOfStock"),
                     lowStockThreshold: Number(form.get("lowStockThreshold")),
                     downloadSignup: form.has("downloadSignup"),
@@ -270,6 +274,22 @@ export function StaffSettings({
                   }
                 }}
               >
+                <fieldset disabled={busy}>
+                  <legend>{t("Ordering")}</legend>
+                  <FormLabel className="radio">
+                    <Input
+                      type="checkbox"
+                      role="switch"
+                      name="donationMode"
+                      defaultChecked={data.storefront?.donationMode === true}
+                      aria-describedby="donation-mode-help"
+                    />
+                    {t("Donation mode")}
+                  </FormLabel>
+                  <p id="donation-mode-help" className="muted">
+                    {t("Use donation wording for new orders, including checkout, the POS, and receipts. Prices and tax follow their own settings. Refresh the POS catalog to apply this change on a prepared till.")}
+                  </p>
+                </fieldset>
                 <fieldset disabled={busy}>
                   <legend>Book selection style</legend>
                   <p>

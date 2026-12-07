@@ -347,9 +347,10 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
     ).toHaveText(["Add Book"]);
     await editor.getByRole("radio", { name: /^English/ }).check();
     await editor.getByRole("button", { name: "Continue", exact: true }).click();
-    await editor.getByLabel(/SKU/).fill("BETA-UNSAVED-MENU");
+    const isbn = editor.getByLabel("ISBN", { exact: true });
+    await isbn.fill("BETA-UNSAVED-MENU");
     await chooseSection("Add Book");
-    await expect(editor.getByLabel(/SKU/)).toHaveValue("BETA-UNSAVED-MENU");
+    await expect(isbn).toHaveValue("BETA-UNSAVED-MENU");
     await chooseSection("Catalog");
     const prompt = page.getByRole("alertdialog", {
       name: "Discard unsaved changes?",
@@ -366,7 +367,7 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
     await expect(
       nav(page).getByRole("button", { name: "Catalog", exact: true }),
     ).toBeFocused();
-    await expect(editor.getByLabel(/SKU/)).toHaveValue("BETA-UNSAVED-MENU");
+    await expect(isbn).toHaveValue("BETA-UNSAVED-MENU");
     await chooseSection("Catalog");
     await prompt
       .getByRole("button", { name: "Discard and switch", exact: true })

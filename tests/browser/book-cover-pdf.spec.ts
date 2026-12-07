@@ -117,12 +117,19 @@ test("a cover spread PDF supplies the front and printed spine for automatic mock
   ).toBeVisible();
   await pdf.screenshot({ path: `${shots}/desktop-pdf-crop.png` });
   const mockup = editor.locator(".book-mockup-panel");
+  const templates = testBrand.site.mockupTemplates;
+  const spineStyle = templates.find((style) => style.spine);
+  const style = spineStyle ?? templates[0];
   await mockup
-    .getByRole("radio", { name: /^Thick hardcover, spine showing/ })
+    .getByRole("radio")
+    .and(mockup.locator(`input[value="${style.id}"]`))
     .check();
-  await expect(
-    mockup.getByRole("combobox", { name: "Spine", exact: true }),
-  ).toContainText("Printed spine from the cover PDF");
+  const spine = mockup.getByRole("combobox", { name: "Spine", exact: true });
+  if (spineStyle) {
+    await expect(spine).toContainText("Printed spine from the cover PDF");
+  } else {
+    await expect(spine).toHaveCount(0);
+  }
   let photo: any;
   await page.route("**/shop-api/book-mockups", async (route) => {
     photo = route.request().postDataJSON();
@@ -136,8 +143,12 @@ test("a cover spread PDF supplies the front and printed spine for automatic mock
   expect(book.images).toHaveLength(2);
   expect(book.images[0]).toContain("store-photo");
   expect(photo.cover).toBe(book.images[1]);
-  expect(photo.spine).toMatch(/^\/api\/media\/file\/.*spine.*\.png$/);
-  expect(book.images).not.toContain(photo.spine);
+  if (spineStyle) {
+    expect(photo.spine).toMatch(/^\/api\/media\/file\/.*spine.*\.png$/);
+    expect(book.images).not.toContain(photo.spine);
+  } else {
+    expect(photo.spine).toBeUndefined();
+  }
   expect(mediaTypes).not.toContain("pdf");
   expect(front).toMatch(/front.*\.jpg$/);
   await archive(page, book);

@@ -129,6 +129,7 @@ async function prepare(page: Page, baseURL: string, role = "admin") {
     orders: [order],
     sponsorshipOrders: [sponsorship],
     orderSummary: { count: 1, net: 1400, tax: 0 },
+    paymentTotals: [{ method: "person", count: 1, net: 1400 }],
     policy: { ...data.policy, tillManagementEnabled: true },
   };
   let customerState: "data" | "empty" | "error" | "loading" = "data";
@@ -176,6 +177,22 @@ async function prepare(page: Page, baseURL: string, role = "admin") {
         json: { customer, orders: [order], hasMore: false },
       });
     }
+    if (pathname === "/shop-api/stock-movements")
+      return route.fulfill({
+        json: {
+          movements: [
+            {
+              id: "alignment-stock-movement",
+              created_at: "2026-06-01T12:00:00Z",
+              quantity: 12,
+              reason: "Synthetic stock delivery",
+              actor: "Staff member",
+              operation_id: "00000000-0000-4000-8000-000000000001",
+            },
+          ],
+          next: null,
+        },
+      });
     if (pathname === "/shop-api/staff-accounts")
       return route.fulfill({
         json: [
@@ -312,6 +329,15 @@ for (const width of alignmentWidths) {
         ]) {
           await section(page, name);
           await loaded(page);
+          if (name === "Sales reports") {
+            await expect(
+              page
+                .getByRole("region", {
+                  name: "Exact payment method totals table",
+                })
+                .getByRole("cell", { name: "$14.00", exact: true }),
+            ).toBeVisible();
+          }
           await audit.screen(state);
           if (name === "Orders") {
             await page
@@ -393,8 +419,11 @@ for (const width of alignmentWidths) {
               .getByRole("button", { name: "Update stock", exact: true })
               .first()
               .click();
-            await expect(page.getByRole("dialog")).toBeVisible();
-            await loaded(page);
+            await expect(
+              page.getByRole("dialog").getByRole("cell", {
+                name: "Synthetic stock delivery",
+              }),
+            ).toBeVisible();
             await audit.screen("catalog-stock-panel", { keepScroll: true });
             await page.keyboard.press("Escape");
           }
@@ -664,7 +693,12 @@ for (const width of alignmentWidths) {
             );
             expect(product).toBeTruthy();
             await picker.fill(product!.sku);
-            await expect(page.getByRole("option").first()).toBeVisible();
+            await expect(
+              page
+                .locator(".resellers-book-picker")
+                .getByRole("option")
+                .filter({ hasText: product!.sku }),
+            ).toBeVisible();
             await audit.screen("reseller-deliver-book-picker", {
               keepScroll: true,
             });

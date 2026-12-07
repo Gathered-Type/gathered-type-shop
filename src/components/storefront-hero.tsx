@@ -23,6 +23,8 @@ import {
   QrCode,
 } from "lucide-react";
 import { homeFiltered } from "@/domain/discovery";
+import { donationText } from "@/domain/donation";
+import { useSelection } from "./selection";
 import type { FeaturedBook } from "@/server/book-images";
 import type { Locale } from "@/domain/types";
 import { titleOf } from "@/domain/types";
@@ -60,6 +62,7 @@ export function Hero({
     pathname = usePathname();
   const w = words[locale],
     km = locale === "km";
+  const { donationMode } = useSelection(locale);
   const filtered = homeFiltered(params, pathname);
   const count = products.length;
   const p = products[index] || products[0];
@@ -325,7 +328,7 @@ export function Hero({
                     ? w.freeEbook
                     : p.price === 0
                       ? w.free
-                      : formatMoney(p.price)}
+                      : (donationMode ? `${donationText(locale)("donation")} · ` : "") + formatMoney(p.price)}
                 </span>
               </p>
             </div>

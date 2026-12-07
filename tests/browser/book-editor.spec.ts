@@ -292,7 +292,10 @@ test("guided English book preserves fields across modes, uploads media and repla
   await editor
     .getByRole("combobox", { name: "File language 1", exact: true })
     .click();
-  await page.getByRole("option", { name: "English", exact: true }).click();
+  await page
+    .getByRole("listbox", { name: "File language" })
+    .getByRole("option", { name: "English", exact: true })
+    .click();
   await editor
     .getByRole("combobox", { name: "File purpose 1", exact: true })
     .click();

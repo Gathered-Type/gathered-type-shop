@@ -9,6 +9,7 @@ interface PosDB extends DBSchema {
     value: {
       sale: OfflineSale;
       receipt?: ReceiptIdentity;
+      donationMode?: boolean;
       acknowledged: boolean;
       result?: any;
       error?: string;
@@ -125,6 +126,7 @@ export async function commitSale(
   sale: OfflineSale,
   receipt?: ReceiptIdentity,
   workspace = "",
+  donationMode = false,
 ) {
   const key = (name: string) => workspaceKey(name, workspace);
   const db = await database();
@@ -137,7 +139,12 @@ export async function commitSale(
       throw Error("The cart changed while saving. Review it and retry.");
     await tx
       .objectStore("sales")
-      .add({ sale, ...(receipt ? { receipt } : {}), acknowledged: false });
+      .add({
+        sale,
+        ...(receipt ? { receipt } : {}),
+        ...(donationMode ? { donationMode } : {}),
+        acknowledged: false,
+      });
     await tx.objectStore("meta").put([], key("cart"));
     await tx.objectStore("meta").delete(key("checkoutId"));
     await tx.objectStore("meta").delete(key("discount"));
