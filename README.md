@@ -17,6 +17,8 @@ Ask before spending money, changing DNS or making the site public.
 Keep secrets out of chat. Keep checkout private until I have approved payments
 and mail. Show me how to add a book.
 Check sign-in, storage and backups. Show me how to restart and update it.
+If we fix a setup problem others may face, offer to draft a pull request. Keep
+our details private and ask before sharing anything.
 ```
 
 **Prefer to do it yourself?** [Set up Coolify](setup/README.md#recommended-for-a-dashboard), [use Docker with automatic HTTPS](setup/README.md#alternative-for-one-vps-without-a-dashboard) or [try it locally](setup/README.md#optional-local-trial) before renting a server.
@@ -27,6 +29,8 @@ Check sign-in, storage and backups. Show me how to restart and update it.
 Read [AGENTS.md](AGENTS.md) and the [setup guide](setup/README.md) first. Preserve existing installations. For a new server, prepare private settings with `node setup/host.mjs YOUR_HOSTNAME --json`. After the owner fills in missing values, add `--check` to validate them. For a local trial only, use `node setup.mjs check --json`, then `node setup.mjs start --json`. Verify a running trial with `node setup.mjs verify --json`. Keep credentials in private settings.
 
 </details>
+
+**Help other teams.** Did you make setup easier or fix a bug? Your agent can [prepare a pull request](CONTRIBUTING.md) for you to review. For example, you could share a fix for a receipt that rounds a price incorrectly while keeping the catalog, customer details and orders private.
 
 The [language guide](docs/languages.md) covers storefront, Staff and POS translations, edition titles and fallbacks.
 
