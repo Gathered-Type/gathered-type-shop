@@ -1,7 +1,6 @@
 import { beforeAll, beforeEach, afterAll, it, expect, vi } from "vitest";
 import { readFile, readdir } from "node:fs/promises";
-import { randomUUID, createHmac } from "node:crypto";
-import { marketingFields, marketingSegments } from "../../src/domain/marketing";
+import { randomUUID } from "node:crypto";
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
   throw Error("Use a separate *_test database");
@@ -9,16 +8,8 @@ process.env.DATABASE_URL = url;
 process.env.PAYLOAD_SECRET = "marketing-test-only-secret";
 process.env.APP_ENV = "local";
 process.env.APP_URL = "http://localhost:3210";
-process.env.MAUTIC_URL = "http://127.0.0.1:3999";
-process.env.MAUTIC_CLIENT_ID = "synthetic-client";
-process.env.MAUTIC_CLIENT_SECRET = "synthetic-secret";
-process.env.MAUTIC_WEBHOOK_SECRET = "synthetic-webhook-secret";
 const { pool } = await import("../../src/server/db");
 const m = await import("../../src/server/marketing");
-const { MauticClient, mauticConfiguration } =
-  await import("../../src/server/mautic");
-const manager = { id: "marketing-manager", role: "manager" as const },
-  reader = { id: "marketing-reader", role: "reader" as const };
 beforeAll(async () => {
   await pool.query("DROP SCHEMA IF EXISTS shop CASCADE");
   for (const f of (await readdir("database"))
@@ -76,106 +67,6 @@ async function sourceOrder(email: string, total = 123, patch: any = {}) {
     ],
   );
   return id;
-}
-function mockMautic() {
-  const contacts = new Map<number, any>(),
-    fields: any[] = [],
-    segments: any[] = [],
-    calls: { method: string; path: string; data: any }[] = [];
-  let lostCreate = false,
-    unauthorized = false,
-    tokens = 0;
-  let beforePatch: (() => Promise<void>) | undefined;
-  const transport: typeof fetch = async (input, init) => {
-    const u = new URL(String(input)),
-      method = init?.method || "GET",
-      data = init?.body
-        ? JSON.parse(
-            String(init.body).startsWith("{") ? String(init.body) : "{}",
-          )
-        : {};
-    if (u.pathname === "/oauth/v2/token") {
-      tokens++;
-      return Response.json({
-        access_token: "token-" + tokens,
-        expires_in: 3600,
-      });
-    }
-    const path = u.pathname.replace("/api/", "");
-    calls.push({ method, path, data });
-    if (unauthorized) {
-      unauthorized = false;
-      return Response.json({ error: "not authorized" }, { status: 401 });
-    }
-    if (path === "fields/contact") return Response.json({ fields });
-    if (path === "fields/contact/new") {
-      const v = { ...data, id: fields.length + 1 };
-      fields.push(v);
-      return Response.json({ field: v });
-    }
-    if (path === "segments") return Response.json({ lists: segments });
-    if (path === "segments/new") {
-      const v = { ...data, id: segments.length + 1 };
-      segments.push(v);
-      return Response.json({ list: v });
-    }
-    if (/^segments\/\d+$/.test(path))
-      return Response.json({
-        list: segments.find((s) => s.id === Number(path.split("/")[1])),
-      });
-    if (path === "contacts")
-      return Response.json({
-        contacts: Object.fromEntries(
-          [...contacts].filter(
-            ([, c]) =>
-              c.fields.all.email === u.searchParams.get("search")?.slice(6),
-          ),
-        ),
-        total: [...contacts.values()].filter(
-          (c) => c.fields.all.email === u.searchParams.get("search")?.slice(6),
-        ).length,
-      });
-    if (path === "contacts/new") {
-      const id = contacts.size + 1,
-        c = { id, fields: { all: { ...data } }, doNotContact: [] };
-      contacts.set(id, c);
-      if (lostCreate) {
-        lostCreate = false;
-        throw Error("lost acknowledgement containing no real data");
-      }
-      return Response.json({ contact: c });
-    }
-    const id = Number(path.split("/")[1]),
-      c = contacts.get(id);
-    if (!c) return Response.json({ error: "missing" }, { status: 404 });
-    if (method === "PATCH") {
-      const callback = beforePatch;
-      beforePatch = undefined;
-      await callback?.();
-      Object.assign(c.fields.all, data);
-    }
-    return Response.json({ contact: c });
-  };
-  return {
-    contacts,
-    fields,
-    segments,
-    calls,
-    client: new MauticClient(transport),
-    loseCreate: () => {
-      lostCreate = true;
-    },
-    expire: () => {
-      unauthorized = true;
-    },
-    tokens: () => tokens,
-    beforeNextPatch: (callback: () => Promise<void>) => {
-      beforePatch = callback;
-    },
-  };
-}
-async function enable() {
-  await pool.query("UPDATE shop.marketing_settings SET enabled=true");
 }
 async function due() {
   await pool.query(
@@ -292,7 +183,7 @@ it("keeps confirmation mail queued during failures and sends only the current ch
   await m.runMarketingJobs(send);
   expect(send).not.toHaveBeenCalled();
 });
-it("enrolls existing and future customer emails by owner instruction without fabricating confirmation", async () => {
+it("does not enroll profiles, orders or pending signups when refreshing facts", async () => {
   await sourceOrder("old@example.test", 99, {
     locale: "km",
     createdAt: new Date("2024-01-01T00:00:00Z"),
@@ -306,95 +197,26 @@ it("enrolls existing and future customer emails by owner instruction without fab
       locale: "km",
     }),
   ]);
-  await m.discoverMarketingContacts();
-  expect(await local("old@example.test")).toBeUndefined();
-  expect((await local("new@example.test")).status).toBe("subscribed");
-  expect((await local("profile@example.test")).status).toBe("subscribed");
-  await m.discoverMarketingContacts(true);
-  const old = await local("old@example.test");
-  expect(old.historical).toBe(true);
-  expect(old.languages).toEqual(["km"]);
-  expect(old.confirmed_at).toBeNull();
-  expect(
-    (
-      await pool.query(
-        "SELECT * FROM shop.consents WHERE status='owner-enrolled'",
-      )
-    ).rows,
-  ).toHaveLength(3);
-  expect(
-    (
-      await pool.query(
-        "SELECT * FROM shop.marketing_jobs WHERE kind='confirmation'",
-      )
-    ).rowCount,
-  ).toBe(0);
-  await m.saveNewsletterPreferences({
-    token: m.newsletterToken(old, "manage"),
-    version: old.version,
-    subscribed: false,
-    languages: ["km"],
-  });
-  await sourceOrder(old.email);
   await m.refreshMarketingFacts();
-  expect((await local(old.email)).status).toBe("unsubscribed");
-});
-it("preserves pre-integration opt-outs and bounce records during owner enrollment", async () => {
-  await pool.query(
-    "INSERT INTO shop.consents(id,email,locale,status,provenance) VALUES($1,'form@example.test','km','opt-in','shop-form-v1')",
-    [randomUUID()],
-  );
-  for (const status of ["unsubscribed", "bounced"]) {
-    const email = status + "@example.test";
-    await sourceOrder(email);
-    await pool.query(
-      "INSERT INTO shop.consents(id,email,locale,status,provenance) VALUES($1,$2,'en',$3,'reviewed-prior-system')",
-      [randomUUID(), email, status],
-    );
-  }
-  await m.discoverMarketingContacts(true);
-  expect((await local("form@example.test")).languages).toEqual(["km"]);
-  expect((await local("unsubscribed@example.test")).status).toBe(
-    "unsubscribed",
-  );
-  expect((await local("bounced@example.test")).suppression).toBe("bounced");
-  const remote = mockMautic();
-  await enable();
-  await m.runMarketingJobs(async () => {}, remote.client);
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect((await local("bounced@example.test")).suppression).toBe("bounced");
-  const bounced = [...remote.contacts.values()].find(
-    (c: any) => c.fields.all.email === "bounced@example.test",
-  );
-  expect(bounced.fields.all.ppshop_news_en).toBe(0);
-  const raw = JSON.stringify({
-    "mautic.lead_channel_subscription_changed": [
-      {
-        contact: { id: bounced.id },
-        channel: "email",
-        new_status: "unsubscribed",
-      },
-    ],
+  for (const email of [
+    "old@example.test",
+    "new@example.test",
+    "profile@example.test",
+  ])
+    expect(await local(email)).toBeUndefined();
+  await m.requestNewsletter({
+    email: "new@example.test",
+    locale: "en",
+    consent: true,
   });
-  await m.receiveMauticWebhook(
-    raw,
-    createHmac("sha256", process.env.MAUTIC_WEBHOOK_SECRET!)
-      .update(raw)
-      .digest("base64"),
-  );
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect((await local("bounced@example.test")).suppression).toBe("bounced");
-  expect(
-    (
-      await pool.query(
-        "SELECT * FROM shop.consents WHERE status='owner-enrolled'",
-      )
-    ).rowCount,
-  ).toBe(1);
+  await m.refreshMarketingFacts();
+  expect(await local("new@example.test")).toMatchObject({
+    status: "pending",
+    confirmed_at: null,
+  });
 });
 it("records a later customer confirmation and preserves a second requested language", async () => {
   await sourceOrder("owner@example.test");
-  await m.discoverMarketingContacts(true);
   await m.requestNewsletter({
     email: "owner@example.test",
     locale: "en",
@@ -421,152 +243,6 @@ it("records a later customer confirmation and preserves a second requested langu
     (await pool.query("SELECT * FROM shop.consents WHERE status='confirmed'"))
       .rowCount,
   ).toBe(2);
-});
-it("corrects remote newsletter flags when unsubscribe races an in-flight update", async () => {
-  const c = await subscribe("race@example.test");
-  const remote = mockMautic();
-  await enable();
-  remote.beforeNextPatch(async () => {
-    const fresh = await local(c.email);
-    await m.saveNewsletterPreferences({
-      token: m.newsletterToken(fresh, "manage"),
-      version: fresh.version,
-      subscribed: false,
-      languages: ["en"],
-    });
-  });
-  await m.runMarketingJobs(async () => {}, remote.client);
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect((await local(c.email)).status).toBe("unsubscribed");
-  expect(remote.contacts.get(1).fields.all.ppshop_news_en).toBe(0);
-});
-it("keeps Mautic optional, stops new sync claims when disabled and resumes retained work", async () => {
-  // The fixture's JavaScript order dates have millisecond precision.
-  await pool.query("UPDATE shop.marketing_settings SET capture_from=now()-interval '1 second'");
-  await sourceOrder("optional-a@example.test");
-  await sourceOrder("optional-b@example.test");
-  await m.requestNewsletter({
-    email: "local-only@example.test",
-    locale: "en",
-    consent: true,
-  });
-  const remote = mockMautic(),
-    send = vi.fn(async () => {});
-  await m.runMarketingJobs(send, remote.client);
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(remote.calls).toHaveLength(0);
-  expect(await local("optional-a@example.test")).toBeUndefined();
-  const pending = await local("local-only@example.test");
-  expect(
-    (await m.newsletterPreferences(m.newsletterToken(pending, "manage")))
-      .status,
-  ).toBe("pending");
-  await enable();
-  remote.beforeNextPatch(async () => {
-    await m.saveMarketingSettings(manager, {
-      enabled: false,
-      version: 1,
-      reason: "Disable optional integration",
-    });
-  });
-  await m.runMarketingJobs(send, remote.client);
-  expect(remote.contacts.size).toBe(1);
-  expect(
-    (
-      await pool.query(
-        "SELECT * FROM shop.marketing_jobs WHERE kind='sync' AND state='pending'",
-      )
-    ).rowCount,
-  ).toBeGreaterThan(0);
-  const calls = remote.calls.length;
-  await m.runMarketingJobs(send, remote.client);
-  expect(remote.calls).toHaveLength(calls);
-  await enable();
-  await m.runMarketingJobs(send, remote.client);
-  expect(remote.contacts.size).toBe(3);
-});
-it("syncs exact customer facts, locale permission and historical flags without private order fields", async () => {
-  const remote = mockMautic();
-  await sourceOrder("buyer@example.test", 123, { refunded: 20 });
-  await sourceOrder("buyer@example.test", 99);
-  await sourceOrder("buyer@example.test", 500, { excluded: true });
-  await enable();
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect(remote.contacts.size).toBe(1);
-  const data = remote.contacts.get(1).fields.all;
-  expect(data.ppshop_paid_orders).toBe(2);
-  expect(data.ppshop_net_usd).toBe("2.02");
-  expect(data.ppshop_news_en).toBe(1);
-  expect(data.ppshop_customer).toBe(1);
-  const text = JSON.stringify(remote.calls);
-  expect(text).not.toContain("Never send this address");
-  expect(text).not.toContain("Private sponsorship");
-  expect(text).not.toContain("+12025550100");
-  expect(text).not.toContain("/orders/");
-  expect((await pool.query("SELECT * FROM shop.orders")).rowCount).toBe(3);
-});
-it("recovers a lost remote create acknowledgement and prevents concurrent duplicate contacts", async () => {
-  const remote = mockMautic();
-  await subscribe("retry@example.test");
-  await enable();
-  remote.loseCreate();
-  await m.runMarketingJobs(async () => {}, remote.client);
-  await due();
-  await Promise.all([
-    m.runMarketingJobs(async () => {}, remote.client),
-    m.runMarketingJobs(async () => {}, remote.client),
-  ]);
-  expect(remote.contacts.size).toBe(1);
-  expect((await local("retry@example.test")).mautic_id).toBe("1");
-  expect(remote.calls.filter((c) => c.path === "contacts/new")).toHaveLength(1);
-});
-it("authenticates raw PHP-compatible webhook signatures and never treats contactable as opt-in", async () => {
-  const remote = mockMautic();
-  const c = await subscribe("unsubscribe@example.test");
-  await enable();
-  await m.runMarketingJobs(async () => {}, remote.client);
-  remote.contacts.get(1).doNotContact = {
-    email: { channel: "email", reason: 1 },
-  };
-  const raw = JSON.stringify({
-    "mautic.lead_channel_subscription_changed": [
-      {
-        contact: { id: 1 },
-        channel: "email",
-        old_status: "contactable",
-        new_status: "unsubscribed",
-        timestamp: "2026-01-01T00:00:00+00:00",
-      },
-    ],
-  });
-  const sign = (s: string) =>
-    createHmac("sha256", process.env.MAUTIC_WEBHOOK_SECRET!)
-      .update(s)
-      .digest("base64");
-  await expect(m.receiveMauticWebhook(raw, "invalid")).rejects.toThrow(
-    "authentication",
-  );
-  await m.receiveMauticWebhook(raw, sign(raw));
-  await m.receiveMauticWebhook(raw, sign(raw));
-  expect(
-    (await pool.query("SELECT * FROM shop.marketing_webhook_receipts"))
-      .rowCount,
-  ).toBe(1);
-  expect((await local(c.email)).suppression).toBe("review");
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect((await local(c.email)).status).toBe("unsubscribed");
-  expect(remote.contacts.get(1).fields.all.ppshop_news_en).toBe(0);
-  remote.contacts.get(1).doNotContact = [];
-  const later = raw.replace(
-    'new_status":"unsubscribed',
-    'new_status":"contactable',
-  );
-  await m.receiveMauticWebhook(later, sign(later));
-  await m.runMarketingJobs(async () => {}, remote.client);
-  expect((await local(c.email)).status).toBe("unsubscribed");
-  await expect(
-    m.confirmNewsletter(m.newsletterToken(c, "confirm")),
-  ).rejects.toThrow("invalid");
 });
 it("imports reviewed suppressions first, replays once and never restarts historical welcome messages", async () => {
   const rows = [
@@ -599,7 +275,6 @@ it("imports reviewed suppressions first, replays once and never restarts histori
   await m.importMarketingConsent(rows, true);
   expect((await m.importMarketingConsent(rows, true)).replayed).toBe(true);
   await sourceOrder("prior@example.test");
-  await m.discoverMarketingContacts(true);
   await m.refreshMarketingFacts();
   expect((await local("prior@example.test")).status).toBe("unsubscribed");
   expect((await local("allowed@example.test")).historical).toBe(true);
@@ -611,79 +286,27 @@ it("imports reviewed suppressions first, replays once and never restarts histori
     ).rowCount,
   ).toBe(0);
 });
-it("sets up only scoped fields and filtered audiences and refuses incompatible existing filters", async () => {
-  const remote = mockMautic();
-  const dry = await remote.client.setup();
-  expect(dry.missingFields).toHaveLength(marketingFields.length);
-  expect(remote.calls.every((c) => c.method === "GET")).toBe(true);
-  await remote.client.setup(true);
-  expect(remote.fields).toHaveLength(marketingFields.length);
-  expect(remote.segments).toHaveLength(marketingSegments.length);
-  expect((await remote.client.setup()).missingSegments).toEqual([]);
+it("ignores retained sync jobs even on an upgraded shop with the old setting enabled", async () => {
+  await pool.query("UPDATE shop.marketing_settings SET enabled=true");
+  const contact = await subscribe("retained@example.test");
+  await m.refreshMarketingFacts();
   expect(
-    remote.segments.find((s) => s.alias === "ppshop-welcome-en").filters,
-  ).toContainEqual(
-    expect.objectContaining({ field: "ppshop_historical", filter: 0 }),
-  );
-  remote.segments[0].filters = [];
-  await expect(remote.client.setup()).rejects.toThrow("segment_filter_review");
-});
-it("uses client credentials, refreshes expired access once and blocks live services in beta", async () => {
-  const remote = mockMautic();
-  await remote.client.setup();
-  remote.expire();
-  await remote.client.setup();
-  expect(remote.tokens()).toBe(2);
-  process.env.MAUTIC_URL = "https://audience.example.test";
-  expect(() => mauticConfiguration()).toThrow("environment_blocked");
-  process.env.MAUTIC_URL = "http://127.0.0.1:3999";
-});
-it("protects settings and retries by role and version, and redacts credentials from staff status", async () => {
-  await expect(m.marketingStatus(reader)).rejects.toThrow("Permission");
-  await expect(
-    m.saveMarketingSettings(reader, {
-      enabled: false,
-      version: 1,
-      reason: "No",
-    }),
-  ).rejects.toThrow("Permission");
-  await m.saveMarketingSettings(manager, {
-    enabled: false,
-    version: 1,
-    reason: "Keep paused",
-  });
-  await expect(
-    m.saveMarketingSettings(manager, {
-      enabled: false,
-      version: 1,
-      reason: "Stale",
-    }),
-  ).rejects.toThrow("changed");
-  expect(JSON.stringify(await m.marketingStatus(manager))).not.toContain(
-    "synthetic-secret",
-  );
-  await subscribe("failed@example.test");
-  const job = (await pool.query("SELECT * FROM shop.marketing_jobs LIMIT 1"))
-    .rows[0];
-  await expect(
-    m.retryMarketingJob(manager, { id: job.id, reason: "Review" }),
-  ).rejects.toThrow("Only failed");
+    (await pool.query("SELECT kind FROM shop.marketing_jobs")).rows,
+  ).toEqual([{ kind: "confirmation" }]);
   await pool.query(
-    "UPDATE shop.marketing_jobs SET state='failed',tries=10 WHERE id=$1",
-    [job.id],
+    "INSERT INTO shop.marketing_jobs(id,contact_id,kind,dedupe) VALUES($1,$2,'sync','retained')",
+    [randomUUID(), contact.id],
   );
-  await m.retryMarketingJob(manager, {
-    id: job.id,
-    reason: "Configuration corrected",
-  });
+  const send = vi.fn(async () => {});
+  await m.runMarketingJobs(send);
+  expect(send).toHaveBeenCalledOnce();
   expect(
     (
       await pool.query(
-        "SELECT state,tries FROM shop.marketing_jobs WHERE id=$1",
-        [job.id],
+        "SELECT state,tries FROM shop.marketing_jobs WHERE kind='sync'",
       )
-    ).rows[0],
-  ).toEqual({ state: "pending", tries: 0 });
+    ).rows,
+  ).toEqual([{ state: "pending", tries: 0 }]);
 });
 it("isolates marketing failures from core worker processing", async () => {
   const spy = vi

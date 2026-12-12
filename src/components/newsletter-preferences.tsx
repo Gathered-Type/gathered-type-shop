@@ -3,7 +3,7 @@ import {
   NewsletterPreferencesHeading,
   NewsletterPreferencesSkeleton,
 } from "./newsletter-preferences-loading";
-import { LoadingRegion } from "./ui/loading";
+import { LoadingRegion, LoadingWait } from "./ui/loading";
 import { StatusMessage } from "./ui/status-message";
 import { Form } from "@/components/ui/form";
 import { FormLabel } from "@/components/ui/form-label";
@@ -19,6 +19,7 @@ export function NewsletterPreferences({ locale }: { locale: Locale }) {
     loadingRequest = useRef(false),
     mutation = useRef(false);
   const [token, setToken] = useState(""),
+    [file, setFile] = useState(""),
     [data, setData] = useState<MarketingPreferences | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -92,7 +93,25 @@ export function NewsletterPreferences({ locale }: { locale: Locale }) {
     const value = location.hash.slice(1),
       abort = new AbortController();
     setToken(value);
-    if (value.startsWith("manage.")) void load(value, abort.signal);
+    if (value.startsWith("download.")) {
+      const open = async () => {
+        if (document.visibilityState !== "visible" || mutation.current) return;
+        mutation.current = true;
+        try {
+          const { url } = await api("downloads/open", { token: value });
+          history.replaceState(null, "", location.pathname);
+          setFile(url);
+          location.replace(url);
+        } catch (e) {
+          setLoading(false);
+          setError(failure(e));
+        }
+      };
+      document.addEventListener("visibilitychange", open, {
+        signal: abort.signal,
+      });
+      void open();
+    } else if (value.startsWith("manage.")) void load(value, abort.signal);
     else {
       setLoading(false);
       if (value && !value.startsWith("confirm."))
@@ -161,6 +180,19 @@ export function NewsletterPreferences({ locale }: { locale: Locale }) {
       mutation.current = false;
     }
   }
+  if (token.startsWith("download."))
+    return (
+      <section className="prose newsletter-preferences">
+        <h1>{km ? "តំណទាញយករបស់អ្នក" : "Your download"}</h1>
+        {error ? (
+          <StatusMessage tone="error">{error}</StatusMessage>
+        ) : file ? (
+          <a href={file}>{km ? "បើកឯកសារ" : "Open your file"}</a>
+        ) : (
+          <LoadingWait label={km ? "កំពុងបើកឯកសារ…" : "Opening your file…"} />
+        )}
+      </section>
+    );
   return (
     <section className="prose newsletter-preferences">
       <NewsletterPreferencesHeading locale={locale} />

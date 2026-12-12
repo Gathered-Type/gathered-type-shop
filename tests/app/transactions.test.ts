@@ -872,6 +872,13 @@ it("snapshots authorized receipt identity for web, offline and retried orders wi
     key: randomUUID(),
   };
   const web = await mod.placeOrder(input);
+  expect(
+    (
+      await pool.query("SELECT * FROM shop.marketing_contacts WHERE email=$1", [
+        input.customer.email,
+      ])
+    ).rowCount,
+  ).toBe(0);
   expect(web.order.receipt).toEqual(first);
   expect(web.order.receipt).not.toHaveProperty("officeHoursEn");
   const deviceId = await mod.enroll(a, "receipt till");
@@ -1619,4 +1626,47 @@ it("snapshots donation wording online and offline without changing quotes or ret
   } finally {
     await mod.staffOperation(a, "storefront-settings", previous);
   }
+});
+
+it("queues one confirmation only on explicit checkout opt-in", async () => {
+  const id = randomUUID();
+  const p = product({
+    id,
+    sku: id,
+    bookLanguage: "km",
+    managed: false,
+    barcodes: [],
+    slug: { en: id, km: id },
+  });
+  await mod.staffOperation(a, "product", { product: p, create: true });
+  const order = {
+    items: [{ productId: id, quantity: 1 }],
+    locale: "en" as const,
+    method: "pickup" as const,
+    payment: "person" as const,
+    customer: {
+      name: "Reader",
+      phone: "+12025550105",
+      email: "optin@example.test",
+    },
+    key: randomUUID(),
+    newsletterOptIn: true,
+  };
+  await mod.placeOrder(order);
+  await mod.placeOrder(order);
+  expect(
+    (
+      await pool.query(
+        "SELECT status FROM shop.marketing_contacts WHERE email=$1",
+        [order.customer.email],
+      )
+    ).rows,
+  ).toEqual([{ status: "pending" }]);
+  expect(
+    (
+      await pool.query("SELECT status FROM shop.consents WHERE email=$1", [
+        order.customer.email,
+      ])
+    ).rows,
+  ).toEqual([{ status: "pending-confirmation" }]);
 });

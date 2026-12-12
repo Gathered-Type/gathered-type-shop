@@ -44,7 +44,6 @@ for (const section of [
     pane: "newsletters",
     retry: "Refresh Ghost status",
   },
-  { name: "Advanced", pane: "advanced", retry: "Retry marketing status" },
   {
     name: "Finance reports",
     pane: "finance",
@@ -59,8 +58,6 @@ for (const section of [
     await page.context().clearCookies();
     await select(page, section.name);
     await recover(page);
-    if (section.pane === "advanced")
-      await page.getByText("Mautic (legacy)", { exact: true }).click();
     const pane = page.locator(`[data-settings-section=${section.pane}]`);
     await expect(pane.getByRole("alert")).toContainText(
       "Your sign-in has ended",

@@ -8,12 +8,10 @@ import {
   sponsorshipEmailDescription,
   sponsorshipEmailRules,
   ghostNewslettersDescription,
-  marketingDescription,
   financeDescription,
   EmailDeliverySkeleton,
   FinanceSettingsSkeleton,
   GhostSettingsSkeleton,
-  MarketingSettingsSkeleton,
   SponsorshipEmailSkeleton,
 } from "./settings-loading";
 import { ResellerSettingsSkeleton } from "./resellers-settings-loading";
@@ -28,11 +26,7 @@ import { Button } from "./ui/button";
 import { defaultStorefrontSettings } from "@/domain/storefront";
 import { TaxSettings } from "./tax-settings";
 import { ReceiptSettings } from "./receipt-settings";
-import {
-  SettingsWorkspace,
-  SettingsSummary,
-  type SettingsState,
-} from "./settings-workspace";
+import { SettingsWorkspace, type SettingsState } from "./settings-workspace";
 import "./settings-workspace.css";
 import { PaymentOptionsSettings } from "./payment-options-settings";
 const ResellersSettings = lazyStaffSection(
@@ -125,26 +119,6 @@ const DatabaseBackupSettings = lazyStaffSection(
     </p>
   </>,
 );
-const MarketingSettings = lazyStaffSection(
-  "Mautic (legacy)",
-  () => import("./marketing-settings"),
-  <section className="marketing-settings">
-    <div className="marketing-heading">
-      <div>
-        <h2>
-          <SkeletonText>Mautic &amp; book news</SkeletonText>
-        </h2>
-        <p>
-          <SkeletonText>{marketingDescription}</SkeletonText>
-        </p>
-      </div>
-      <Button variant="outline">
-        <SkeletonText>Refresh marketing</SkeletonText>
-      </Button>
-    </div>
-    <MarketingSettingsSkeleton />
-  </section>,
-);
 export function StaffSettings({
   data,
   workspaceRead,
@@ -182,7 +156,6 @@ export function StaffSettings({
           "sponsorship-emails",
           "newsletters",
           "contests",
-          "advanced",
           "payments",
           "finance",
           "resellers",
@@ -392,14 +365,12 @@ export function StaffSettings({
                       }
                       aria-describedby="download-signup-help"
                     />
-                    Ask for a signup before eBook and audio downloads
+                    Require a newsletter subscription for free eBook and audio downloads
                   </FormLabel>
                   <p id="download-signup-help" className="muted">
-                    Readers give a name and a phone number, an email or both,
-                    once per device. Emails get a confirmation link before
-                    joining the Ghost newsletter; phone numbers are saved as
-                    unverified customer contacts. Samples stay open. The files
-                    themselves stay public on their current hosts.
+                    Readers agree to book news and receive the requested link by email.
+                    Opening it confirms their subscription. Samples stay open.
+                    Files remain on their original hosts.
                   </p>
                 </fieldset>
                 <Button
@@ -659,27 +630,6 @@ export function StaffSettings({
               },
             ]
           : []),
-        {
-          id: "advanced",
-          label: "Advanced",
-          group: "Administration",
-          content: (
-            <>
-              <h2>Advanced integrations</h2>
-              <p className="muted">
-                Legacy connections and administrative tools.
-              </p>
-              <details className="settings-details">
-                <SettingsSummary>Mautic (legacy)</SettingsSummary>
-                <p>
-                  Ghost is the current newsletter integration. Keep Mautic off
-                  unless you deliberately need the legacy connection.
-                </p>
-                <MarketingSettings onStateChange={reports.advanced} />
-              </details>
-            </>
-          ),
-        },
       ].map((section) =>
         ["storefront", "receipts", "tax", "pos", "payments"].includes(
           section.id,

@@ -11,7 +11,7 @@ import {
   contestSchema,
 } from "./ghost-client";
 import { resolveOrderCustomer } from "./customers";
-import { discoverMarketingContacts, refreshMarketingFacts } from "./marketing";
+import { refreshMarketingFacts } from "./marketing";
 import { csv } from "@/domain/operations";
 import { recentDownloadSignups } from "./download-signups";
 
@@ -104,7 +104,6 @@ export async function saveGhostSettings(
     .parse(input);
   if (d.enabled) await client.check();
   return transaction(async (db) => {
-    await db.query("SELECT pg_advisory_xact_lock(82193070)");
     const current = (
       await db.query(
         "SELECT * FROM shop.ghost_settings WHERE id=true FOR UPDATE",
@@ -114,10 +113,6 @@ export async function saveGhostSettings(
       throw new ShopError(
         "Ghost settings changed. Refresh before saving.",
         409,
-      );
-    if (d.enabled)
-      await db.query(
-        "UPDATE shop.marketing_settings SET enabled=false,version=version+1 WHERE id=true",
       );
     await db.query(
       "UPDATE shop.ghost_settings SET enabled=$1,version=version+1 WHERE id=true",
@@ -170,8 +165,16 @@ export async function retryGhostJob(actor: Actor, input: unknown) {
     return { ok: true };
   });
 }
+// Leave unconfirmed contacts and existing memberships alone. Explicit
+// opt-outs and delivery blocks must still reach Ghost.
+const newsletterProjection = `SELECT id, jsonb_build_object(
+  'email',email,'name',COALESCE(facts->>'name',''),'languages',languages,
+  'subscribed',status='subscribed' AND confirmed_at IS NOT NULL AND suppression='none'
+) AS data FROM shop.marketing_contacts
+WHERE (status='subscribed' AND confirmed_at IS NOT NULL)
+   OR status='unsubscribed' OR suppression<>'none'`;
+
 async function discover() {
-  await discoverMarketingContacts();
   await refreshMarketingFacts();
   const customers = (
     await pool.query(
@@ -180,7 +183,7 @@ async function discover() {
   ).rows;
   const newsletters = (
     await pool.query(
-      "SELECT * FROM (SELECT id,jsonb_build_object('email',email,'name',COALESCE(facts->>'name',''),'languages',languages,'subscribed',status='subscribed' AND suppression='none') AS data FROM shop.marketing_contacts) s WHERE NOT EXISTS(SELECT 1 FROM shop.ghost_jobs j WHERE j.kind='newsletter' AND j.source_id=s.id AND j.data=s.data) ORDER BY s.id LIMIT 100",
+      `SELECT * FROM (${newsletterProjection}) s WHERE NOT EXISTS(SELECT 1 FROM shop.ghost_jobs j WHERE j.kind='newsletter' AND j.source_id=s.id AND j.data=s.data) ORDER BY s.id LIMIT 100`,
     )
   ).rows;
   for (const source of [
@@ -311,6 +314,21 @@ export async function runGhostJobs(client = new GhostClient()) {
           if (job.kind === "customer")
             await client.syncCustomer(job.source_id, job.data);
           else {
+            // Recheck retained retries against current consent even beyond the discovery batch.
+            const current = (
+              await pool.query(
+                `SELECT data FROM (${newsletterProjection}) s WHERE id=$1 AND data=$2::jsonb`,
+                [job.source_id, JSON.stringify(job.data)],
+              )
+            ).rowCount;
+            if (!current) {
+              // A later opt-in may have the same payload as this obsolete retry.
+              await pool.query(
+                "DELETE FROM shop.ghost_jobs WHERE id=$1 AND hash=$2 AND lease_token=$3",
+                [job.id, job.hash, job.lease_token],
+              );
+              continue;
+            }
             await client.syncNewsletter(job.data);
             await pool.query(
               "UPDATE shop.ghost_jobs SET state='pending',next_at=now() WHERE kind='customer' AND data->>'email'=$1 AND state='done'",

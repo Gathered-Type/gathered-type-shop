@@ -18,8 +18,6 @@ const ghost = await import("../../src/server/ghost");
 const { GhostClient } = await import("../../src/server/ghost-client");
 const { saveCustomer, customerDetail } =
   await import("../../src/server/customers");
-const { discoverMarketingContacts } =
-  await import("../../src/server/marketing");
 const manager = { id: "ghost-test-manager", role: "manager" as const };
 beforeAll(async () => {
   await pool.query("DROP SCHEMA IF EXISTS shop CASCADE");
@@ -37,11 +35,7 @@ const fake = (entries: any[] = []) =>
     syncCustomer: async () => {},
     syncNewsletter: async () => {},
   }) as unknown as InstanceType<typeof GhostClient>;
-it("migration disables Mautic and starts Ghost disabled; staff permissions and version checks apply", async () => {
-  expect(
-    (await pool.query("SELECT enabled FROM shop.marketing_settings")).rows[0]
-      .enabled,
-  ).toBe(false);
+it("Ghost starts disabled; staff permissions and version checks apply", async () => {
   const initial = await ghost.ghostStatus(manager);
   expect(initial.settings.enabled).toBe(false);
   expect(initial.adminUrl).toBe("http://127.0.0.1:54321/ghost/");
@@ -59,16 +53,12 @@ it("migration disables Mautic and starts Ghost disabled; staff permissions and v
       fake(),
     ),
   ).rejects.toThrow("changed");
-  await pool.query("UPDATE shop.marketing_settings SET enabled=true");
   await ghost.saveGhostSettings(
     manager,
     { enabled: true, version: 1, reason: "Owner selected Ghost" },
     fake(),
   );
-  expect(
-    (await pool.query("SELECT enabled FROM shop.marketing_settings")).rows[0]
-      .enabled,
-  ).toBe(false);
+  expect((await ghost.ghostStatus(manager)).settings.enabled).toBe(true);
 });
 const entry = {
   id: randomUUID(),
@@ -128,7 +118,6 @@ it("contest email capture does not itself enroll an email newsletter", async () 
       },
     ]),
   );
-  await discoverMarketingContacts();
   expect(
     (
       await pool.query(
@@ -289,4 +278,42 @@ it("failed transport stays visible and a reasoned retry is manager-only", async 
       ])
     ).rows[0].tries,
   ).toBe(0);
+});
+
+it("skips legacy newsletter retries until the reader explicitly confirms", async () => {
+  const id = randomUUID(),
+    email = "legacy@example.test";
+  await pool.query(
+    "INSERT INTO shop.marketing_contacts(id,email,status,languages,manage_nonce) VALUES($1,$2,'subscribed','{en}',$3)",
+    [id, email, randomUUID()],
+  );
+  await pool.query(
+    "INSERT INTO shop.ghost_jobs(id,source_id,kind,data,hash) VALUES($1,$2,'newsletter',$3,'legacy')",
+    [
+      randomUUID(),
+      id,
+      JSON.stringify({ email, name: "", languages: ["en"], subscribed: true }),
+    ],
+  );
+  const client = fake(),
+    calls: unknown[] = [];
+  client.syncNewsletter = async (data) => {
+    calls.push(data);
+  };
+  await ghost.runGhostJobs(client);
+  expect(calls).toEqual([]);
+  expect(
+    (
+      await pool.query(
+        "SELECT status,confirmed_at FROM shop.marketing_contacts WHERE id=$1",
+        [id],
+      )
+    ).rows[0],
+  ).toEqual({ status: "subscribed", confirmed_at: null });
+  await pool.query(
+    "UPDATE shop.marketing_contacts SET confirmed_at=now() WHERE id=$1",
+    [id],
+  );
+  await ghost.runGhostJobs(client);
+  expect(calls).toEqual([expect.objectContaining({ email, subscribed: true })]);
 });

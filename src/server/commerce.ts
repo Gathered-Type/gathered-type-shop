@@ -1,4 +1,7 @@
-import { verifiedReadingFiles } from "./book-resources";
+import { installedBookResources, verifiedReadingFiles } from "./book-resources";
+import { resourceUrl, withoutResourceLinks } from "@/domain/book-resources";
+import { signupGated } from "@/domain/download-signups";
+import { requestConfirmation } from "./marketing";
 import { originalReceiptIdentity } from "./receipt-identity";
 import brand from "@/server/installation.json";
 import { compareStockProductIds } from "./stock-lock-order";
@@ -151,7 +154,7 @@ export async function catalog(
   }
   return products.map((p) => ({ ...p, available: availability(p) }));
 }
-export function publicProduct(p: Product): Product {
+export function publicProduct(p: Product, showDownloads = false): Product {
   return {
     id: p.id,
     sku: p.sku,
@@ -159,12 +162,22 @@ export function publicProduct(p: Product): Product {
     originalTitle: p.originalTitle,
     ebookOnly: p.ebookOnly,
     preview: p.preview,
-    resources: p.resources,
+    resources: showDownloads
+      ? p.resources
+      : installedBookResources(p).map((r) =>
+          signupGated(r) && resourceUrl(r.url) ? { ...r, url: "" } : r,
+        ),
     title: p.title,
     slug: p.slug,
     description: p.description,
     storefrontCopy: p.storefrontCopy,
-    content: p.content,
+    content:
+      showDownloads || !p.content
+        ? p.content
+        : {
+            en: withoutResourceLinks(p.content.en),
+            km: withoutResourceLinks(p.content.km),
+          },
     publishedAt: p.publishedAt,
     stockStatus: p.stockStatus,
     virtual: p.virtual,
@@ -766,6 +779,7 @@ export async function placeOrder(
     key: string;
     channel?: "web" | "pos";
     customerId?: string;
+    newsletterOptIn?: boolean;
     displayLocale?: string;
     discount?: OfflineSale["discount"];
   },
@@ -892,6 +906,16 @@ export async function placeOrder(
       JSON.stringify(supportBasis(products, q, input.locale)),
     ]);
     const order = rows[0] as Order;
+    if (input.channel !== "pos" && input.newsletterOptIn === true) {
+      if (!input.customer.email)
+        throw new ShopError("Email is required for book news");
+      await requestConfirmation(
+        db,
+        input.customer.email,
+        input.locale,
+        "shop-checkout-v1",
+      );
+    }
     if (review) {
       const needed = new Set(input.items.map((i) => i.productId));
       for (let previous = -1; previous !== needed.size; ) {

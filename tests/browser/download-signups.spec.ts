@@ -1,4 +1,4 @@
-import { browserOrigin, mailpitOrigin, testBrand } from "./shop-fixture";
+import { browserOrigin, mailpitOrigin } from "./shop-fixture";
 import { uploadTestPdf } from "./synthetic-media";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
@@ -12,8 +12,7 @@ const env = Object.fromEntries(
       return [line.slice(0, i), line.slice(i + 1)];
     }),
 );
-const base = new URL(browserOrigin)
-  .origin;
+const base = new URL(browserOrigin).origin;
 const headers = { Origin: base };
 const shots = ".local/download-signups";
 async function login(page: Page) {
@@ -56,7 +55,7 @@ async function confirmationMail(email: string) {
             )
           ).json()
         ).Text;
-        return text.includes("newsletter-preferences#confirm.");
+        return text.includes("newsletter-preferences#download.");
       },
       { timeout: 15000 },
     )
@@ -64,7 +63,7 @@ async function confirmationMail(email: string) {
   return text;
 }
 
-test("free downloads ask once for a name and phone or email, then open directly", async ({
+test("one emailed link confirms the selected newsletter and opens the requested file", async ({
   page,
   browser,
 }) => {
@@ -123,7 +122,6 @@ test("free downloads ask once for a name and phone or email, then open directly"
       },
     ],
   });
-  const phoneName = "Download Phone " + id.slice(0, 8);
   const email = `download-${id}@example.test`;
   const reader = await browser.newContext({ baseURL: base });
   const second = await browser.newContext({ baseURL: base });
@@ -147,103 +145,23 @@ test("free downloads ask once for a name and phone or email, then open directly"
     await km.setViewportSize({ width: 390, height: 900 });
     await km.goto(`/km/product/${book.slug.km}`);
     const files = km.locator(".book-resources");
-    await expect(files.locator(".book-resources-note")).toHaveText(
-      "ឥតគិតថ្លៃ។ ចុះឈ្មោះម្តងដោយប្រើលេខទូរស័ព្ទ ឬអ៊ីមែល ដើម្បីទាញយក។",
+    await expect(files.locator(".book-resources-note")).toContainText(
+      "ជាវព័ត៌មានសៀវភៅ",
     );
     await expect(files.locator("a")).toHaveCount(1);
-    await expect(
-      files.getByRole("link", { name: /អានសាកល្បង \(PDF\)/ }),
-    ).toHaveAttribute("href", sample);
-    // No gated destination is linked before signup.
-    await expect(files.locator(`a[href="${pdf}"]`)).toHaveCount(0);
-    await expect(files.locator('a[href*="type=audio"]')).toHaveCount(0);
-    await capture(km, "km-locked-mobile");
-    const unlockPdf = files.getByRole("button", { name: /^ទាញយក \(PDF\) —/ });
-    await unlockPdf.click();
-    await expect(unlockPdf).toHaveAttribute("aria-expanded", "true");
+    await expect(files.locator("a")).toHaveAttribute("href", sample);
+    expect(await km.content()).not.toContain(pdf);
+    await files.getByRole("button", { name: /^ទាញយក \(PDF\) —/ }).click();
     const form = km.locator(".download-signup");
-    await expect(
-      form.getByRole("heading", { name: "ចុះឈ្មោះដើម្បីទាញយក" }),
-    ).toBeVisible();
-    await capture(km, "km-form-mobile", ".ebook-access");
-    const submit = form.getByRole("button", { name: "បន្តទៅការទាញយក" });
-    await submit.click();
-    await expect(form.getByRole("alert")).toHaveText("សូមបញ្ចូលឈ្មោះរបស់អ្នក។");
-    await expect(form.getByLabel("ឈ្មោះរបស់អ្នក")).toBeFocused();
-    await form.getByLabel("ឈ្មោះរបស់អ្នក").fill(phoneName);
-    await submit.click();
-    await expect(form.getByRole("alert")).toHaveText(
-      "សូមបញ្ចូលលេខទូរស័ព្ទ ឬអ៊ីមែល។",
-    );
-    await form.getByLabel("លេខទូរស័ព្ទ").fill("12345678");
-    await submit.click();
-    await expect(form.getByRole("alert")).toHaveText(
-      testBrand.site.copy.signupPhone.km,
-    );
-    await expect(form.getByLabel("លេខទូរស័ព្ទ")).toHaveAttribute(
+    await form.getByLabel("ឈ្មោះរបស់អ្នក").fill("Sample Reader");
+    await form.getByLabel("លេខទូរស័ព្ទ").fill("+១ ២០២ ៥៥៥ ០១០០");
+    await form.getByRole("button", { name: "ផ្ញើតំណតាមអ៊ីមែល" }).click();
+    await expect(form.locator('[name="email"]')).toHaveAttribute(
       "aria-invalid",
       "true",
     );
-    // Khmer numerals normalize to the same number Ghost's companion stores.
-    await form.getByLabel("លេខទូរស័ព្ទ").fill("+១ ២០២ ៥៥៥ ០១០០");
-    await submit.click();
-    // Consent is still required; the corrected phone error is replaced.
-    await expect(form.getByRole("alert")).toHaveText(
-      "សូមធីកប្រអប់ ដើម្បីចុះឈ្មោះទទួលព័ត៌មានសៀវភៅ។",
-    );
-    await expect(form.getByRole("checkbox")).toBeFocused();
-    await form
-      .getByLabel(
-        `ផ្ញើព័ត៌មានអំពីសៀវភៅ ${testBrand.shortName} មកខ្ញុំ។ ខ្ញុំអាចឈប់ទទួលបានពេលក្រោយ។`,
-      )
-      .check();
-    await expect(form.locator(".error")).toBeEmpty();
-    await capture(km, "km-form-filled-mobile", ".ebook-access");
-    let unconfirmedId = "";
-    await km.route("**/shop-api/downloads/signup", (route) => {
-      unconfirmedId = route.request().postDataJSON().id;
-      return route.fulfill({
-        contentType: "text/html",
-        body: "<html>unreadable acknowledgment</html>",
-      });
-    });
-    await submit.click();
-    await expect(form).toBeVisible();
-    await expect(form.getByRole("alert")).not.toBeEmpty();
-    await expect(km.locator(".download-signup-ready")).toHaveCount(0);
-    await expect(files.locator(`a[href="${pdf}"]`)).toHaveCount(0);
-    await km.unroute("**/shop-api/downloads/signup");
-    const retry = km.waitForRequest(
-      (r) =>
-        r.method() === "POST" && r.url().endsWith("/shop-api/downloads/signup"),
-    );
-    await submit.click();
-    expect((await retry).postDataJSON().id).toBe(unconfirmedId);
-    await expect(form).toHaveCount(0);
-    await expect(km.locator(".download-signup-ready")).toContainText(
-      "សូមអរគុណ! ការទាញយករបស់អ្នករួចរាល់ហើយ។",
-    );
-    // Phone-only: no email confirmation message.
-    await expect(km.locator(".download-signup-ready p")).toHaveCount(1);
-    const opened = files.getByRole("link", { name: /^ទាញយក \(PDF\) —/ });
-    await expect(opened).toHaveAttribute("href", pdf);
-    await expect(opened).toBeFocused();
-    await expect(files.locator('a[href*="type=audio"]')).toHaveCount(1);
-    await expect(files.locator(".book-resources-note")).toHaveCount(0);
-    await capture(km, "km-unlocked-mobile", ".ebook-access");
-    const popup = km.waitForEvent("popup");
-    await opened.click();
-    await (await popup).close();
-    // The device remembers the signup, including in the other language.
-    await km.goto(`/en/product/${book.slug.en}`);
-    await expect(
-      km.locator(".book-resources").getByRole("link", { name: /^Listen —/ }),
-    ).toHaveAttribute("href", /type=audio/);
-    await expect(km.locator(".download-signup")).toHaveCount(0);
-
-    // A second device in English signs up with email only.
+    await capture(km, "km-form-mobile", ".ebook-access");
     const en = await second.newPage();
-    await en.setViewportSize({ width: 1440, height: 1000 });
     await en.goto(`/en/product/${book.slug.en}`);
     await en
       .locator(".book-resources")
@@ -251,53 +169,63 @@ test("free downloads ask once for a name and phone or email, then open directly"
       .click();
     const enForm = en.locator(".download-signup");
     await enForm.getByLabel("Your name").fill("Download Email Reader");
-    await enForm.getByLabel("Email").fill("not-an-email");
-    await enForm.getByRole("button", { name: "Continue to download" }).click();
-    await expect(enForm.getByRole("alert")).toHaveText(
-      "Enter a valid email address, or leave it blank.",
-    );
     await enForm.getByLabel("Email").fill(email.toUpperCase());
-    await enForm
-      .getByLabel(`Send me news about ${testBrand.shortName} books. I can unsubscribe later.`)
-      .check();
+    const submit = enForm.getByRole("button", { name: "Email me the link" });
+    await expect(enForm.getByRole("checkbox")).not.toBeChecked();
+    await submit.click();
+    await expect(enForm.getByRole("alert")).toContainText("Tick the box");
+    await enForm.getByRole("checkbox").check();
     await capture(en, "en-form-desktop", ".product-purchase");
-    await enForm.getByRole("button", { name: "Continue to download" }).click();
-    await expect(en.locator(".download-signup-ready")).toContainText(
-      "Check your email and confirm your subscription",
+    let pendingId = "";
+    await en.route("**/shop-api/downloads/signup", async (route) => {
+      pendingId = route.request().postDataJSON().id;
+      await route.fulfill({
+        contentType: "text/html",
+        body: "unreadable acknowledgment",
+      });
+    });
+    await submit.click();
+    await expect(enForm.getByRole("alert")).not.toBeEmpty();
+    await en.unroute("**/shop-api/downloads/signup");
+    const retry = en.waitForRequest((r) =>
+      r.url().endsWith("/shop-api/downloads/signup"),
     );
-    await expect(
-      en.locator(".book-resources").getByRole("link", { name: /^Listen —/ }),
-    ).toBeFocused();
-    await capture(en, "en-unlocked-desktop", ".product-purchase");
-
-    // The email gets the normal confirmation link; it is not subscribed yet.
+    await submit.click();
+    expect((await retry).postDataJSON().id).toBe(pendingId);
+    await expect(en.locator(".download-signup-ready")).toContainText(
+      "Check your inbox",
+    );
+    await expect(en.locator(".book-resources a")).toHaveCount(1);
     await page.request.post("/shop-api/jobs", {
       headers: { ...headers, Authorization: "Bearer " + env.JOB_TOKEN },
       data: {},
     });
-    expect(await confirmationMail(email)).toContain("Languages: English");
-
-    // Staff see both signups; phone is unverified and email awaits confirmation.
-    await page.setViewportSize({ width: 1440, height: 1000 });
+    const mail = await confirmationMail(email);
+    expect(mail).toContain("Subscribe and download");
+    const link = mail.match(/https?:\/\/[^\s]+#download\.[^\s]+/)![0];
     await page.goto("/staff/settings#settings/newsletters");
     const table = page.getByRole("region", { name: "Download signups" });
-    await expect(table).toContainText(phoneName);
-    await expect(table).toContainText("+12025550100 · unverified");
     await expect(table).toContainText(`${email} · awaiting confirmation`);
     await expect(table).toContainText("Download signup beta fixture");
-    await capture(page, "staff-signups-desktop");
     const exported = await page.request.get("/shop-api/ghost/downloads.csv", {
       headers,
     });
-    expect(exported.ok()).toBe(true);
-    const file = await exported.text();
-    expect(file).toContain(phoneName);
-    expect(file).toContain(email);
+    expect(await exported.text()).toContain(email);
+    // No additional confirmation page or second email.
+    await en.route("https://example.test/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "audio" }),
+    );
+    await en.goto(link);
+    await expect(en).toHaveURL(book.resources![1].url);
+    await en.goto(`/km/product/${book.slug.km}`);
+    await expect(en.locator(`.book-resources a[href="${pdf}"]`)).toHaveCount(1);
+    await km.reload();
+    await expect(files.locator("a")).toHaveCount(1);
 
     // Managers can turn the signup off; downloads then open directly.
     await page.goto("/staff/settings#settings/storefront");
     const toggle = page.getByRole("switch", {
-      name: "Ask for a signup before eBook and audio downloads",
+      name: "Require a newsletter subscription for free eBook and audio downloads",
     });
     await expect(toggle).toBeChecked();
     await toggle.uncheck();

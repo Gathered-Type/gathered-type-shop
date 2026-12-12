@@ -42,11 +42,7 @@ import {
   confirmNewsletter,
   newsletterPreferences,
   saveNewsletterPreferences,
-  marketingStatus,
-  saveMarketingSettings,
-  retryMarketingJob,
 } from "@/server/marketing";
-import { MauticClient, MauticError } from "@/server/mautic";
 import {
   ghostStatus,
   saveGhostSettings,
@@ -57,6 +53,10 @@ import {
 import { GhostClient } from "@/server/ghost-client";
 import {
   recordDownloadSignup,
+  openDownload,
+  downloadCookie,
+  accessSeconds,
+  downloadAccess,
   downloadSignupExport,
 } from "@/server/download-signups";
 import {
@@ -199,6 +199,15 @@ async function limited(req: Request, path: string) {
       "Too many orders from this network. Wait a few minutes and try again.",
     );
 }
+function downloadResponse(data: unknown, contactId: string) {
+  const secure = process.env.APP_ENV === "production" ? "; Secure" : "";
+  return Response.json(data, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Set-Cookie": `${downloadCookie}=${downloadAccess(contactId)}; Max-Age=${accessSeconds}; Path=/; HttpOnly; SameSite=Lax${secure}`,
+    },
+  });
+}
 async function handler(
   req: Request,
   { params }: { params: Promise<{ path: string[] }> },
@@ -225,7 +234,9 @@ async function handler(
       result = { ok: true };
     } else if (path === "catalog" && !post) {
       result = {
-        products: (await catalog()).filter((p) => p.active).map(publicProduct),
+        products: (await catalog())
+          .filter((p) => p.active)
+          .map((p) => publicProduct(p)),
       };
     } else if (path === "quote" && post) {
       const input = cart.parse(await body(req));
@@ -239,6 +250,7 @@ async function handler(
       const { turnstile, ...input } = cart
         .extend({
           customer,
+          newsletterOptIn: z.boolean().optional(),
           payment: z.enum(["payway", "person"]),
           displayLocale: z.string().min(2).max(64).optional(),
           key: z.uuid(),
@@ -758,13 +770,21 @@ async function handler(
         "download",
       );
       result = await recordDownloadSignup(input);
+    } else if (path === "downloads/open" && post) {
+      const { token } = z
+        .object({ token: z.string().max(200) })
+        .strict()
+        .parse(await body(req));
+      const { url, contactId } = await openDownload(token);
+      return downloadResponse({ url }, contactId);
     } else if (path === "newsletter/confirm" && post) {
-      result = await confirmNewsletter(
+      const { contactId, ...confirmed } = await confirmNewsletter(
         z
           .object({ token: z.string().max(500) })
           .strict()
           .parse(await body(req)).token,
       );
+      return downloadResponse(confirmed, contactId);
     } else if (path === "newsletter/preferences" && post) {
       result = await newsletterPreferences(
         z
@@ -860,23 +880,6 @@ async function handler(
         await actor(req.headers, ["admin", "manager"]),
         await body(req),
       );
-    } else if (path === "marketing" && !post) {
-      result = await marketingStatus(
-        await actor(req.headers, ["admin", "manager"]),
-      );
-    } else if (path === "marketing/settings" && post) {
-      result = await saveMarketingSettings(
-        await actor(req.headers, ["admin", "manager"]),
-        await body(req),
-      );
-    } else if (path === "marketing/retry" && post) {
-      result = await retryMarketingJob(
-        await actor(req.headers, ["admin", "manager"]),
-        await body(req),
-      );
-    } else if (path === "marketing/check" && post) {
-      await actor(req.headers, ["admin", "manager"]);
-      result = await new MauticClient().setup(false);
     } else if (path === "jobs" && post) {
       if (
         req.headers.get("authorization") !==
@@ -951,15 +954,6 @@ async function handler(
     } else throw new ShopError("Not found", 404);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    if (e instanceof MauticError)
-      return Response.json(
-        {
-          error:
-            "Mautic connection needs review: " + e.code.replaceAll("_", " "),
-          code: e.code,
-        },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
     if (e instanceof z.ZodError)
       return Response.json(
         { error: e.issues[0]?.message, code: "validation" },

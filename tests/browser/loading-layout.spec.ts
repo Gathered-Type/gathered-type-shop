@@ -483,16 +483,6 @@ const staffCases: DataCase[] = [
     variable: "Connection state, saved contests and alternate landing pages.",
   },
   {
-    name: "staff-marketing",
-    path: "/staff/settings#settings/advanced",
-    endpoint: "/shop-api/marketing",
-    open: (page) => page.getByText("Mautic (legacy)", { exact: true }).click(),
-    label: "Loading marketing integration…",
-    loaded: ".marketing-summary",
-    landmarks: settingsNavigation,
-    variable: "Connection status, list selection, and retry history.",
-  },
-  {
     name: "staff-finance-settings",
     path: "/staff/settings#settings/finance",
     endpoint: "/shop-api/support-finance/settings",
@@ -661,14 +651,6 @@ const lazyCases = [
     ".ghost-settings h2",
   ],
   [
-    "lazy-marketing-settings",
-    "/staff/settings#settings/advanced",
-    "",
-    "Loading marketing integration…",
-    "Loading Mautic (legacy)…",
-    ".marketing-heading",
-  ],
-  [
     "lazy-finance-settings",
     "/staff/settings#settings/finance",
     "",
@@ -732,12 +714,7 @@ for (const width of staffWidths) {
           endpoint,
           label,
           loaded,
-          open: section
-            ? (page) => workspace(page, section)
-            : name === "lazy-marketing-settings"
-              ? (page) =>
-                  page.getByText("Mautic (legacy)", { exact: true }).click()
-              : undefined,
+          open: section ? (page) => workspace(page, section) : undefined,
           landmarks: staffHeading,
           variable:
             "The module can reveal its own data-loading state before the requested data arrives.",

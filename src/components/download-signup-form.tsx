@@ -8,14 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/domain/types";
 import {
-  DOWNLOAD_ACCESS_KEY,
   signupContact,
   signupWords,
   type SignupProblem,
 } from "@/domain/download-signups";
 import { useHumanCheck } from "./turnstile";
 
-/** Name plus a phone, an email or both. Saved once per device. */
 export function DownloadSignupForm({
   locale,
   productId,
@@ -101,14 +99,6 @@ export function DownloadSignupForm({
             ...details,
             turnstile: await human.token(),
           });
-          try {
-            localStorage.setItem(
-              DOWNLOAD_ACCESS_KEY,
-              JSON.stringify({ at: Date.now() }),
-            );
-          } catch {
-            /* Private browsing: this visit stays unlocked without storage. */
-          }
           onDone(result.newsletter);
         } catch (err) {
           const code = String((err as { code?: string }).code || "");
@@ -139,6 +129,19 @@ export function DownloadSignupForm({
           />
         </FormLabel>
         <FormLabel>
+          {s.email}
+          <Input
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            spellCheck={false}
+            maxLength={191}
+            aria-describedby={`${id}-either ${id}-email${invalid("email") ? ` ${id}-error` : ""}`}
+            aria-invalid={invalid("email") || undefined}
+          />
+        </FormLabel>
+        <FormLabel>
           {s.phone}
           <Input
             name="phone"
@@ -149,18 +152,6 @@ export function DownloadSignupForm({
             hint={brand.site.copy.downloadPhoneHint[locale]}
             aria-describedby={`${id}-either${invalid("phone") ? ` ${id}-error` : ""}`}
             aria-invalid={invalid("phone") || undefined}
-          />
-        </FormLabel>
-        <FormLabel>
-          {s.email}
-          <Input
-            name="email"
-            type="email"
-            autoComplete="email"
-            spellCheck={false}
-            maxLength={191}
-            aria-describedby={`${id}-either ${id}-email${invalid("email") ? ` ${id}-error` : ""}`}
-            aria-invalid={invalid("email") || undefined}
           />
         </FormLabel>
         <small id={`${id}-either`}>{s.either}</small>

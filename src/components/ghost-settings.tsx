@@ -202,10 +202,9 @@ export default function GhostSettings({
                     Sync shop contacts with Ghost
                   </FormLabel>
                   <p>
-                    Subscribers and customer updates go to Ghost. Existing
+                    Customer details sync separately. Only confirmed readers join Shop newsletters. Existing
                     opt-outs are preserved. Pausing keeps pending changes for
-                    later; order emails continue. Mautic stays off while Ghost
-                    sync is enabled.
+                    later. Order emails continue.
                   </p>
                   <FormLabel>
                     Reason for this change
@@ -232,10 +231,10 @@ export default function GhostSettings({
               </Form>
               <h3>Download signups</h3>
               <p>
-                Readers sign up before free eBook and audio downloads. Emails
-                join Ghost only after they confirm; phone numbers stay in the
-                shop and the contact service, unverified. Turn the signup on or
-                off in Settings → Storefront.
+                For subscriber downloads, readers agree to book news. One email
+                link confirms the subscription and opens the requested file.
+                Phone numbers are optional and unverified. Change this setting
+                in Settings → Storefront.
               </p>
               <p>
                 {downloads.total} signups in total.{" "}

@@ -75,158 +75,118 @@ const request = (overrides: Record<string, unknown> = {}) => ({
   locale: "km",
   name: "Sample Reader",
   phone: "+1 202 555 0100",
-  email: "",
+  email: "reader@example.com",
   consent: true,
   ...overrides,
 });
 const count = async (table: string) =>
   (await pool.query(`SELECT count(*)::int AS n FROM shop.${table}`)).rows[0].n;
 
-it("saves a phone-only signup once as an unverified customer contact with no email consent", async () => {
-  const input = request();
+async function mailToken() {
+  const sent: string[] = [];
+  await m.runMarketingJobs(async (msg) => {
+    sent.push(msg.text);
+  });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain("newsletter-preferences#download.");
+  expect(sent[0]).not.toContain("#confirm.");
+  return sent[0].match(/#(download\.[\w.-]+)/)![1];
+}
+const contact = async () =>
+  (await pool.query("SELECT * FROM shop.marketing_contacts")).rows[0];
+it("sends one link for the selected file, subscribes on opening and never restores an opt-out on replay", async () => {
+  const input = request({ resourceId: "audio-km" });
   await expect(signups.recordDownloadSignup(input)).resolves.toEqual({
     ok: true,
-    newsletter: false,
+    newsletter: true,
   });
-  // A lost response is retried with the same request ID.
-  await expect(signups.recordDownloadSignup(input)).resolves.toEqual({
-    ok: true,
-    newsletter: false,
-  });
-  const customers = (await pool.query("SELECT * FROM shop.customers")).rows;
-  expect(customers).toHaveLength(1);
-  expect(customers[0].data).toMatchObject({
-    name: "Sample Reader",
-    phone: "+12025550100",
-    email: "",
-    locale: "km",
-  });
-  const rows = (await pool.query("SELECT * FROM shop.download_signups")).rows;
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({
-    id: input.id,
-    customer_id: customers[0].id,
-    product_id: "free-book",
-    resource_id: "pdf",
-    phone_verified: false,
-  });
-  expect(rows[0].data).toEqual({
-    name: "Sample Reader",
-    phone: "+12025550100",
-    email: "",
-    consent: "download-signup-v1",
-    newsletterRequested: false,
-  });
-  expect(await count("marketing_contacts")).toBe(0);
-  expect(await count("consents")).toBe(0);
-  // Reusing the ID for different details is refused rather than overwritten.
+  await signups.recordDownloadSignup(input);
   await expect(
-    signups.recordDownloadSignup({ ...input, name: "Someone else" }),
-  ).rejects.toMatchObject({ status: 409, code: "download_replayed" });
-  // A second book from the same person links to the same customer profile.
-  await signups.recordDownloadSignup(
-    request({ resourceId: "audio-km", phone: "+1 202 555 0100" }),
-  );
-  expect(await count("customers")).toBe(1);
-  expect(await count("download_signups")).toBe(2);
-});
-
-it("asks an email to confirm before joining the newsletter and never owner-enrolls it", async () => {
-  const result = await signups.recordDownloadSignup(
-    request({ phone: "", email: "Reader@Example.com", locale: "en" }),
-  );
-  expect(result).toEqual({ ok: true, newsletter: true });
-  const contact = (await pool.query("SELECT * FROM shop.marketing_contacts"))
-    .rows[0];
-  expect(contact).toMatchObject({
-    email: "reader@example.com",
+    signups.recordDownloadSignup({ ...input, name: "Changed" }),
+  ).rejects.toMatchObject({ code: "download_replayed" });
+  const token = await mailToken();
+  expect(await contact()).toMatchObject({
     status: "pending",
-    requested_languages: ["en"],
+    confirmed_at: null,
     languages: [],
   });
-  expect(
-    (await pool.query("SELECT status,provenance FROM shop.consents")).rows,
-  ).toEqual([
-    { status: "pending-confirmation", provenance: "shop-download-signup-v1" },
-  ]);
-  expect(
-    (await pool.query("SELECT kind FROM shop.marketing_jobs")).rows,
-  ).toEqual([{ kind: "confirmation" }]);
-  // Contact discovery leaves the pending email alone.
-  await m.discoverMarketingContacts();
-  expect(
-    (await pool.query("SELECT status FROM shop.marketing_contacts")).rows,
-  ).toEqual([{ status: "pending" }]);
-  await m.confirmNewsletter(m.newsletterToken(contact, "confirm"));
-  expect(
-    (
-      await pool.query(
-        "SELECT status,languages FROM shop.marketing_contacts WHERE id=$1",
-        [contact.id],
-      )
-    ).rows[0],
-  ).toEqual({ status: "subscribed", languages: ["en"] });
-});
-
-it("sends no new confirmation to an email already receiving book news in that language", async () => {
-  await signups.recordDownloadSignup(
-    request({ phone: "", email: "member@example.com", locale: "en" }),
-  );
-  const contact = (await pool.query("SELECT * FROM shop.marketing_contacts"))
-    .rows[0];
-  await m.confirmNewsletter(m.newsletterToken(contact, "confirm"));
-  const jobs = await count("marketing_jobs");
-  await expect(
-    signups.recordDownloadSignup(
-      request({ phone: "", email: "member@example.com", locale: "en" }),
-    ),
-  ).resolves.toEqual({ ok: true, newsletter: false });
-  expect(await count("marketing_jobs")).toBe(jobs);
-  // The other language still needs its own confirmation.
-  await expect(
-    signups.recordDownloadSignup(
-      request({ phone: "", email: "member@example.com", locale: "km" }),
-    ),
-  ).resolves.toEqual({ ok: true, newsletter: true });
-  expect(
-    (
-      await pool.query(
-        "SELECT status,languages,requested_languages FROM shop.marketing_contacts",
-      )
-    ).rows[0],
-  ).toEqual({
-    status: "subscribed",
-    languages: ["en"],
-    requested_languages: ["en", "km"],
+  await expect(signups.openDownload(token + "x")).rejects.toMatchObject({
+    status: 404,
   });
-  expect(await count("download_signups")).toBe(3);
-});
-
-it("keeps a phone signup's later staff-added email out of automatic enrollment", async () => {
-  await signups.recordDownloadSignup(request());
-  await pool.query(
-    "UPDATE shop.customers SET data=data||'{\"email\":\"later@example.com\"}',updated_at=now()",
-  );
-  await m.discoverMarketingContacts();
-  expect(await count("marketing_contacts")).toBe(0);
-  // Ordinary staff customers keep the existing owner-enrollment rule.
-  await pool.query(
-    "INSERT INTO shop.customers(id,data,match_key) VALUES($1,$2,'other')",
-    [
-      randomUUID(),
-      JSON.stringify({ name: "Customer", email: "customer@example.com" }),
-    ],
-  );
-  await m.discoverMarketingContacts();
+  const [first, repeat] = await Promise.all([
+    signups.openDownload(token),
+    signups.openDownload(token),
+  ]);
+  expect(first.url).toBe(book.resources![1].url);
+  expect(repeat).toEqual(first);
+  const c = await contact();
+  expect(c).toMatchObject({ status: "subscribed", languages: ["km"] });
   expect(
-    (await pool.query("SELECT email,status FROM shop.marketing_contacts"))
+    (await pool.query("SELECT status FROM shop.consents ORDER BY created_at"))
       .rows,
-  ).toEqual([{ email: "customer@example.com", status: "subscribed" }]);
+  ).toEqual([{ status: "pending-confirmation" }, { status: "confirmed" }]);
+  const cookie = signups.downloadAccess(first.contactId);
+  expect(await signups.hasDownloadAccess(cookie)).toBe(true);
+  expect(await signups.hasDownloadAccess(cookie + "x")).toBe(false);
+  await m.saveNewsletterPreferences({
+    token: m.newsletterToken(c, "manage"),
+    version: c.version,
+    subscribed: false,
+    languages: ["km"],
+  });
+  expect(await signups.hasDownloadAccess(cookie)).toBe(false);
+  await expect(signups.openDownload(token)).rejects.toMatchObject({
+    status: 404,
+  });
+});
+it("delivers to existing subscribers without duplicate enrollment, adding a language only on request", async () => {
+  for (const locale of ["en", "en", "km"]) {
+    await signups.recordDownloadSignup(request({ phone: "", locale }));
+    const token = await mailToken();
+    if (locale === "km") expect((await contact()).languages).toEqual(["en"]);
+    expect((await signups.openDownload(token)).url).toBe(
+      book.resources![0].url,
+    );
+  }
+  expect((await contact()).languages).toEqual(["en", "km"]);
+  expect(
+    (await pool.query("SELECT * FROM shop.consents WHERE status='confirmed'"))
+      .rowCount,
+  ).toBe(2);
+});
+it("rejects retired files and expired download links without subscribing", async () => {
+  await signups.recordDownloadSignup(request());
+  const token = await mailToken();
+  await pool.query("UPDATE shop.products SET data=data||'{\"active\":false}'");
+  try {
+    await expect(signups.openDownload(token)).rejects.toMatchObject({
+      status: 404,
+    });
+  } finally {
+    await pool.query("UPDATE shop.products SET data=data||'{\"active\":true}'");
+  }
+  await pool.query(
+    "UPDATE shop.download_signups SET created_at=now()-interval '49 hours'",
+  );
+  await expect(signups.openDownload(token)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect((await contact()).status).toBe("pending");
+});
+it("keeps bounced addresses suppressed", async () => {
+  await pool.query(
+    "INSERT INTO shop.consents(id,email,locale,status,provenance) VALUES($1,'reader@example.com','en','bounced','prior')",
+    [randomUUID()],
+  );
+  await signups.recordDownloadSignup(request());
+  expect(await count("marketing_jobs")).toBe(0);
+  expect((await contact()).suppression).toBe("bounced");
 });
 
 it("rejects missing contact details, unavailable files and absent consent; quietly drops honeypot posts", async () => {
   for (const [overrides, code] of [
-    [{ phone: "", email: "" }, "download_contact"],
+    [{ phone: "", email: "" }, "download_email"],
+    [{ email: "" }, "download_email"],
     [{ phone: "12345678" }, "download_phone"],
     [{ phone: "", email: "nope" }, "download_email"],
     [{ name: "  " }, "download_name"],
@@ -249,9 +209,9 @@ it("rejects missing contact details, unavailable files and absent consent; quiet
     [book.id],
   );
   try {
-    await expect(
-      signups.recordDownloadSignup(request()),
-    ).rejects.toMatchObject({ code: "download_unavailable" });
+    await expect(signups.recordDownloadSignup(request())).rejects.toMatchObject(
+      { code: "download_unavailable" },
+    );
   } finally {
     await pool.query(
       "UPDATE shop.products SET data=data||'{\"active\":true}' WHERE id=$1",
@@ -275,7 +235,7 @@ it("serializes concurrent retries of one signup", async () => {
   expect(await count("marketing_jobs")).toBe(1);
 });
 
-it("syncs phone-only signups to the Ghost companion as contacts", async () => {
+it("syncs pending requests as contacts only", async () => {
   await signups.recordDownloadSignup(request());
   await pool.query("UPDATE shop.ghost_settings SET enabled=true");
   const synced: any[] = [];
@@ -284,7 +244,9 @@ it("syncs phone-only signups to the Ghost companion as contacts", async () => {
     syncCustomer: async (id: string, data: unknown) => {
       synced.push({ id, data });
     },
-    syncNewsletter: async () => {},
+    syncNewsletter: async () => {
+      synced.push("unexpected newsletter");
+    },
   } as unknown as InstanceType<typeof GhostClient>;
   await ghost.runGhostJobs(client);
   const customer = (await pool.query("SELECT id FROM shop.customers")).rows[0];
@@ -294,7 +256,7 @@ it("syncs phone-only signups to the Ghost companion as contacts", async () => {
       data: {
         name: "Sample Reader",
         phone: "+12025550100",
-        email: "",
+        email: "reader@example.com",
         company: "",
         city: "",
         locale: "km",

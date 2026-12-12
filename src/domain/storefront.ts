@@ -5,7 +5,7 @@ export type StorefrontSettings = {
   donationMode: boolean;
   hideOutOfStock: boolean;
   lowStockThreshold: number;
-  /** Ask for a name plus phone or email before free eBook/audio downloads. */
+  /** Require a newsletter subscription for free eBook/audio downloads. */
   downloadSignup: boolean;
   /** Optional Khmer-aware catalog matching across shop, staff and prepared POS. */
   khmerSearchEnabled: boolean;

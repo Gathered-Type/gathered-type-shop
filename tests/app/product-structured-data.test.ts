@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Product } from "../../src/domain/types";
 import { product } from "./fixtures";
 
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 const catalog = vi.hoisted(() => ({ products: [] as Product[] }));
 vi.mock("../../src/server/commerce", () => ({
   catalog: async () => catalog.products,

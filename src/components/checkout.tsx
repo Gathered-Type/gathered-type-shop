@@ -61,6 +61,7 @@ export function Checkout({
   const donation = donationText(locale, display);
   const code = display?.code || locale;
   const w = { ...words[locale], ...display?.commerce.words };
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
   const [items, setItems] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -174,6 +175,7 @@ export function Checkout({
       method,
       payment,
       customer,
+      ...(newsletterOptIn ? { newsletterOptIn: true } : {}),
       key: key.current,
     };
     try {
@@ -300,7 +302,7 @@ export function Checkout({
                   <Input
                     name={k}
                     type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
-                    required={["name", "phone"].includes(k) || (k === "email" && requesting)}
+                    required={["name", "phone"].includes(k) || (k === "email" && (requesting || newsletterOptIn))}
                     maxLength={k === "phone" ? 50 : 300}
                     autoComplete={
                       k === "name" ? "name" : k === "phone" ? "tel" : k === "email" ? "email" : "organization"
@@ -309,6 +311,11 @@ export function Checkout({
                 </FormLabel>
               ))}
             </div>
+            <FormLabel className="check">
+              <Input type="checkbox" name="newsletterOptIn" checked={newsletterOptIn}
+                onChange={(event) => setNewsletterOptIn(event.target.checked)} />
+              {text("Email me book news (optional). I’ll confirm by email and can unsubscribe anytime.", "ខ្ញុំចង់ទទួលព័ត៌មានសៀវភៅតាមអ៊ីមែល (ស្រេចចិត្ត)។ ខ្ញុំនឹងបញ្ជាក់តាមអ៊ីមែល ហើយអាចឈប់ជាវបានគ្រប់ពេល។")}
+            </FormLabel>
             <RequiredKey lang={code} label={text("Required", "ចាំបាច់")} />
           </fieldset>
           <fieldset disabled={busy}>

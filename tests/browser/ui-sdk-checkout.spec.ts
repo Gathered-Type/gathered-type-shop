@@ -90,6 +90,14 @@ for (const engine of [chromium, webkit]) {
         });
         await page.goto(`/${locale}/checkout`);
         const { form, submit } = checkout(page);
+        const optIn = form.locator('[name="newsletterOptIn"]');
+        await expect(optIn).not.toBeChecked();
+        await optIn.check();
+        await expect(form.locator('[name="email"]')).toHaveAttribute(
+          "required",
+          "",
+        );
+        await optIn.uncheck();
         await form.locator('[name="method"]').last().check();
         await form.locator('[name="payment"]').last().check();
         for (const [name, value] of Object.entries(customer))
@@ -153,6 +161,13 @@ for (const engine of [chromium, webkit]) {
         await expect(form.getByText("Synthetic lost response")).toBeVisible();
         await expect(submit).toBeEnabled();
         expect(requests).toEqual(Array(3).fill(JSON.stringify(payload)));
+        await optIn.check();
+        await submit.click();
+        await expect.poll(() => requests.length).toBe(4);
+        expect(JSON.parse(requests[3])).toMatchObject({
+          newsletterOptIn: true,
+          customer,
+        });
       } finally {
         for (const response of responses) response.resolve();
         await browser.close();

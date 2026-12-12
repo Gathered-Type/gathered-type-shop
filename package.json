@@ -27,7 +27,6 @@
     "seed": "node tools/with-site.mjs tsx --env-file-if-exists=.env tools/seed.ts",
     "worker": "tsx --env-file-if-exists=.env tools/worker.ts",
     "customers:backfill": "node tools/with-site.mjs tsx --env-file-if-exists=.env tools/backfill-customers.ts",
-    "mautic:setup": "node tools/with-site.mjs tsx --env-file-if-exists=.env tools/mautic-setup.ts",
     "marketing:backfill": "node tools/with-site.mjs tsx --env-file-if-exists=.env tools/marketing-backfill.ts",
     "typecheck:tsc": "node tools/with-site.mjs tsc --project tsconfig.check.json --noEmit",
     "test:build": "node --test tests/build.test.mjs tests/pos-release.test.mjs tests/run-jobs.test.mjs"

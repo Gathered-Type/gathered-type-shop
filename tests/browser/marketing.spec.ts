@@ -1,4 +1,5 @@
-import { browserOrigin, mailpitOrigin } from "./shop-fixture";
+import { confirmation } from "./download-access";
+import { browserOrigin } from "./shop-fixture";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
 const env = Object.fromEntries(
@@ -21,38 +22,6 @@ async function login(r: APIRequestContext) {
       })
     ).ok(),
   ).toBe(true);
-}
-async function confirmation(r: APIRequestContext, email: string) {
-  await r.post("/shop-api/jobs", {
-    headers: { ...headers, Authorization: "Bearer " + env.JOB_TOKEN },
-    data: {},
-  });
-  let text = "";
-  await expect
-    .poll(
-      async () => {
-        const messages = await (
-          await fetch(
-            `${mailpitOrigin}/api/v1/search?query=` +
-              encodeURIComponent("to:" + email),
-          )
-        ).json();
-        if (!messages.messages?.length) return false;
-        const message = await (
-          await fetch(
-            `${mailpitOrigin}/api/v1/message/` + messages.messages[0].ID,
-          )
-        ).json();
-        text = message.Text;
-        return text.includes("newsletter-preferences#confirm.");
-      },
-      { timeout: 15000 },
-    )
-    .toBe(true);
-  return {
-    confirm: text.match(/https?:\/\/[^\s]+#confirm\.[^\s]+/)![0],
-    manage: text.match(/https?:\/\/[^\s]+#manage\.[^\s]+/)![0],
-  };
 }
 test("newsletter signup retains errors, confirms only on action and saves bilingual private preferences", async ({
   page,
@@ -158,7 +127,7 @@ test("newsletter signup retains errors, confirms only on action and saves biling
   expect(status.status).toBe("unsubscribed");
   expect(status.languages.sort()).toEqual(["en", "km"]);
 });
-test("invalid newsletter links and anonymous marketing access fail without revealing contacts", async ({
+test("invalid newsletter links fail without revealing contacts", async ({
   page,
   request,
 }) => {
@@ -175,14 +144,6 @@ test("invalid newsletter links and anonymous marketing access fail without revea
   });
   expect(invalid.status()).toBe(404);
   expect(await invalid.text()).not.toContain("@");
-  expect((await request.get("/shop-api/marketing")).status()).toBe(401);
-  expect(
-    (
-      await request.post("/marketing-api/mautic", {
-        data: { "mautic.lead_channel_subscription_changed": [] },
-      })
-    ).status(),
-  ).toBeGreaterThanOrEqual(400);
 });
 test("preference conflicts localize recovery and lock mutations throughout a delayed reload", async ({
   page,
@@ -269,9 +230,7 @@ test("preference conflicts localize recovery and lock mutations throughout a del
     await expect(
       section.getByRole("button", {
         name:
-          locale === "en"
-            ? "Unsubscribe from shop news"
-            : "ឈប់ទទួលព័ត៌មានសៀវភៅ",
+          locale === "en" ? "Unsubscribe from shop news" : "ឈប់ទទួលព័ត៌មានសៀវភៅ",
         exact: true,
       }),
     ).toBeDisabled();
@@ -295,9 +254,7 @@ test("preference conflicts localize recovery and lock mutations throughout a del
     });
     release();
     await expect(section.getByRole("alert")).toContainText(
-      locale === "en"
-        ? "temporarily unavailable"
-        : "ជម្រើសអ៊ីមែលមិនទាន់អាចប្រើបានទេ",
+      locale === "en" ? "temporarily unavailable" : "ជម្រើសអ៊ីមែលមិនទាន់អាចប្រើបានទេ",
     );
     await expect(
       section.getByRole("checkbox", { name: "ខ្មែរ · Khmer", exact: true }),
@@ -316,153 +273,27 @@ test("preference conflicts localize recovery and lock mutations throughout a del
     await page.unroute("**/shop-api/newsletter/save");
   }
 });
-test("staff marketing health, busy locks and stale settings preserve review on desktop and phone", async ({
-  page,
+test("retired integration endpoints stay unavailable to administrators", async ({
+  request,
 }) => {
-  await login(page.request);
-  const loaded = await page.request.get("/shop-api/marketing", { headers });
-  expect(loaded.ok(), await loaded.text()).toBe(true);
-  const actual = await loaded.json();
-  const fixture = {
-    ...actual,
-    configured: true,
-    webhookConfigured: true,
-    counts: [
-      { status: "subscribed", suppression: "none", count: 42 },
-      { status: "unsubscribed", suppression: "unsubscribed", count: 5 },
-      { status: "pending", suppression: "none", count: 3 },
-    ],
-    jobs: [
-      {
-        id: crypto.randomUUID(),
-        kind: "sync",
-        state: "failed",
-        tries: 10,
-        error: "connection_failed",
-        created_at: new Date().toISOString(),
-      },
-      {
-        id: crypto.randomUUID(),
-        kind: "confirmation",
-        state: "pending",
-        tries: 1,
-        error: null,
-        created_at: new Date().toISOString(),
-      },
-    ],
-  };
-  await page.goto("/staff");
-  await page.reload();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name: "Advanced", exact: true })
-    .click();
-  await page.getByText("Mautic (legacy)", { exact: true }).click();
-  await expect(
-    page
-      .locator(".marketing-settings")
-      .getByText("Needs setup", { exact: true }),
-  ).toBeVisible();
-  let fail = true;
-  await page.route("**/shop-api/marketing", (r) =>
-    fail
-      ? ((fail = false),
-        r.fulfill({
-          status: 503,
-          json: { error: "Marketing status unavailable" },
-        }))
-      : r.fulfill({ json: fixture }),
+  await login(request);
+  expect((await request.get("/shop-api/marketing", { headers })).status()).toBe(
+    404,
   );
-  await page.route("**/shop-api/marketing/check", (r) =>
-    r.fulfill({ json: { missingFields: [], missingSegments: [] } }),
-  );
-  await page.route("**/shop-api/marketing/settings", async (r) => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await r.fulfill({
-      status: 409,
-      json: { error: "Marketing settings changed. Refresh before saving." },
-    });
-  });
-  await page.goto("/staff");
-  await page.reload();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name: "Advanced", exact: true })
-    .click();
-  await page.getByText("Mautic (legacy)", { exact: true }).click();
-  const section = page.locator(".marketing-settings");
-  await expect(section.getByRole("alert")).toContainText("unavailable");
-  await section
-    .getByRole("button", { name: "Retry marketing status", exact: true })
-    .click();
-  await expect(section.getByText("42", { exact: true })).toBeVisible();
-  await section
-    .getByRole("button", { name: "Check Mautic connection", exact: true })
-    .click();
-  await expect(section.getByRole("status")).toContainText("are ready");
-  await section
-    .getByLabel("Enable Mautic integration", { exact: true })
-    .check();
-  await section
-    .getByLabel("Reason for this change", { exact: true })
-    .fill("Synthetic concurrent settings review");
-  await section
-    .getByRole("button", { name: "Save marketing settings", exact: true })
-    .click();
-  await expect(
-    section.getByLabel("Reason for this change", { exact: true }),
-  ).toBeDisabled();
-  await expect(section.getByRole("alert")).toContainText("changed");
-  await expect(
-    section.getByLabel("Reason for this change", { exact: true }),
-  ).toHaveValue("Synthetic concurrent settings review");
-  await expect(
-    section.getByLabel("Enable Mautic integration", { exact: true }),
-  ).toBeChecked();
-  await page.evaluate(() => {
-    const p = document.createElement("p");
-    p.textContent = "Synthetic integration queue · layout and state fixture";
-    document.querySelector(".marketing-settings")!.prepend(p);
-  });
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 2000 });
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    await page.screenshot({
-      path: `.impeccable/review/marketing/settings-page-${width}.png`,
-      fullPage: true,
-      animations: "disabled",
-    });
-    await page.setViewportSize({
-      width,
-      height: Math.max(
-        2000,
-        (await section.evaluate((element) =>
-          Math.ceil(element.getBoundingClientRect().height),
-        )) + 400,
-      ),
-    });
-    await section.scrollIntoViewIfNeeded();
-    await page.evaluate(() => {
-      const section = document.querySelector(".marketing-settings")!;
-      scrollBy({
-        top: section.getBoundingClientRect().top - 220,
-        behavior: "instant",
-      });
-    });
-    await section.screenshot({
-      path: `.impeccable/review/marketing/settings-${width}.png`,
-      animations: "disabled",
-    });
+  for (const path of ["settings", "check", "retry"]) {
     expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+      (
+        await request.post("/shop-api/marketing/" + path, { headers, data: {} })
+      ).status(),
+    ).toBe(404);
   }
+  expect(
+    (
+      await request.post("/marketing-api/mautic", { headers, data: {} })
+    ).status(),
+  ).toBe(404);
 });
-test("read-only reporters cannot read or change marketing contacts and settings", async ({
+test("read-only reporters cannot read or change Ghost settings", async ({
   browser,
   request,
 }) => {
@@ -493,11 +324,11 @@ test("read-only reporters cannot read or change marketing contacts and settings"
       ).ok(),
     ).toBe(true);
     expect(
-      (await context.request.get("/shop-api/marketing", { headers })).status(),
+      (await context.request.get("/shop-api/ghost", { headers })).status(),
     ).toBe(403);
     expect(
       (
-        await context.request.post("/shop-api/marketing/settings", {
+        await context.request.post("/shop-api/ghost/settings", {
           headers,
           data: { enabled: false, version: 1, reason: "No permission" },
         })

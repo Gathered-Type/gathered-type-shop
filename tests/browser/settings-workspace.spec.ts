@@ -192,26 +192,10 @@ test("refresh and sign-out confirm before replacing a draft or ending the sessio
   page,
 }) => {
   await open(page);
-  await page.route("**/shop-api/marketing", (r) =>
-    r.fulfill({
-      json: {
-        settings: { enabled: false, version: 1 },
-        configured: true,
-        webhookConfigured: true,
-        counts: [],
-        jobs: [],
-      },
-    }),
-  );
-  await page.route("**/shop-api/marketing/settings", (r) =>
-    r.fulfill({ status: 503, json: { error: "Synthetic save failure" } }),
-  );
   let staffReads = 0,
-    marketingReads = 0,
     logouts = 0;
   page.on("request", (r) => {
     if (r.url().includes("/shop-api/staff")) staffReads++;
-    if (r.url().endsWith("/shop-api/marketing")) marketingReads++;
     if (r.url().endsWith("/api/users/logout")) logouts++;
   });
   await page.getByLabel("Low-stock threshold (available copies)").fill("458");
@@ -225,39 +209,6 @@ test("refresh and sign-out confirm before replacing a draft or ending the sessio
   await expect(
     page.getByLabel("Low-stock threshold (available copies)"),
   ).toHaveValue("458");
-  await select(page, "Advanced");
-  await page.getByText("Mautic (legacy)", { exact: true }).click();
-  const legacy = page.locator(".marketing-settings");
-  await legacy.getByLabel("Enable Mautic integration").check();
-  await legacy
-    .getByLabel("Reason for this change")
-    .fill("Retained Mautic draft");
-  const initial = marketingReads;
-  await legacy
-    .getByRole("button", { name: "Refresh marketing", exact: true })
-    .click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
-  expect(marketingReads).toBe(initial);
-  await legacy
-    .getByRole("button", { name: "Save marketing settings", exact: true })
-    .click();
-  await expect(legacy.getByRole("alert")).toContainText(
-    "Synthetic save failure",
-  );
-  await legacy
-    .getByRole("button", { name: "Retry marketing status", exact: true })
-    .click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
-  await expect(legacy.getByLabel("Reason for this change")).toHaveValue(
-    "Retained Mautic draft",
-  );
-  expect(marketingReads).toBe(initial);
   // Native keyboard activation also works when the Next dev badge overlaps the summary.
   await page.locator(".workspace-account > summary").press("Enter");
   await page
@@ -333,7 +284,6 @@ test("capture the grouped settings in the incumbent staff design", async ({
     ["email", "Email delivery"],
     ["newsletters", "Ghost newsletters"],
     ["contests", "Landing pages & contests"],
-    ["advanced", "Advanced"],
   ]) {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });

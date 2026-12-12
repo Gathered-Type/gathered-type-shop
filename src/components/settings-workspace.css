@@ -72,8 +72,7 @@
   )
   > .staff-card,
 .settings-pane .email-settings,
-.settings-pane .ghost-settings,
-.settings-pane .marketing-settings {
+.settings-pane .ghost-settings {
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -190,12 +189,6 @@
 .settings-details > summary:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
-}
-.settings-pane .settings-details .marketing-settings {
-  padding: 0;
-  margin: 16px 0 0;
-  border: 0;
-  background: transparent;
 }
 .settings-mobile-navigation {
   display: none;

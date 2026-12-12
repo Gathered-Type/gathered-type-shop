@@ -7,20 +7,13 @@ import {
 } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import type { Actor, Locale } from "@/domain/types";
+import type { Locale } from "@/domain/types";
 import {
   newsletterRequestSchema,
   newsletterPreferencesSchema,
 } from "@/domain/marketing";
 import { pool, transaction } from "./db";
-import { requireRole, ShopError } from "./auth";
-import {
-  MauticClient,
-  MauticError,
-  mauticConfigured,
-  publicMarketingError,
-  requireConfigured,
-} from "./mautic";
+import { ShopError } from "./auth";
 import { storefrontUrl } from "./storefront-urls";
 import { ShopMailError } from "./mail";
 import { emailMessage } from "./email-template";
@@ -29,14 +22,14 @@ const emailOf = (s: string) => s.trim().toLowerCase();
 const languages = (v: string[]) =>
   [...new Set(v)].filter((x) => x === "en" || x === "km").sort();
 type DB = Pick<PoolClient, "query">;
-function signature(value: string) {
+export function signature(value: string) {
   if (!process.env.PAYLOAD_SECRET)
     throw new ShopError("Email preferences are temporarily unavailable", 503);
   return createHmac("sha256", process.env.PAYLOAD_SECRET)
     .update("shop-newsletter-v1:" + value)
     .digest("base64url");
 }
-function equal(a: string, b: string) {
+export function equal(a: string, b: string) {
   const x = Buffer.from(a),
     y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -84,7 +77,7 @@ async function contactByToken(
     throw new ShopError("This email link is invalid or has expired", 404);
   return c;
 }
-async function ensureContact(db: DB, email: string, historical = false) {
+export async function ensureContact(db: DB, email: string, historical = false) {
   const inserted = await db.query(
     "INSERT INTO shop.marketing_contacts(id,email,manage_nonce,historical) VALUES($1,$2,$3,$4) ON CONFLICT(email) DO NOTHING RETURNING id",
     [randomUUID(), email, randomUUID(), historical],
@@ -109,7 +102,7 @@ async function ensureContact(db: DB, email: string, historical = false) {
     )
   ).rows[0];
 }
-async function consent(
+export async function consent(
   db: DB,
   c: any,
   status: string,
@@ -122,17 +115,14 @@ async function consent(
       [randomUUID(), c.email, locale, status, provenance],
     );
 }
-async function queue(db: DB, c: any, kind = "sync", suffix = "") {
+async function queueConfirmation(db: DB, c: any) {
   await db.query(
-    "INSERT INTO shop.marketing_jobs(id,contact_id,kind,dedupe,data) VALUES($1,$2,$3,$4,$5) ON CONFLICT(dedupe) DO NOTHING",
+    "INSERT INTO shop.marketing_jobs(id,contact_id,kind,dedupe,data) VALUES($1,$2,'confirmation',$3,$4) ON CONFLICT(dedupe) DO NOTHING",
     [
       randomUUID(),
       c.id,
-      kind,
-      `${kind}:${c.id}:${kind === "confirmation" ? c.confirmation_nonce : c.version + ":" + c.facts_hash}:${suffix}`,
-      JSON.stringify(
-        kind === "confirmation" ? { nonce: c.confirmation_nonce } : {},
-      ),
+      `confirmation:${c.id}:${c.confirmation_nonce}:`,
+      JSON.stringify({ nonce: c.confirmation_nonce }),
     ],
   );
 }
@@ -152,16 +142,20 @@ export async function requestConfirmation(
 ) {
   signature("configuration-check");
   const c = await ensureContact(db, emailOf(email));
+  if (c.suppression !== "none") return;
   const requested = languages([
-    ...c.languages,
-    ...c.requested_languages,
+    ...(c.status === "subscribed" && c.confirmed_at ? c.languages : []),
+    ...(c.confirmation_nonce && c.confirmation_expires_at > new Date()
+      ? c.requested_languages
+      : []),
     locale,
   ]);
   // Repeated requests are quiet; one additional language may replace the challenge.
   if (
     c.confirmation_sent_at &&
     Date.now() - c.confirmation_sent_at.getTime() < 15 * 60 * 1000 &&
-    requested.length === c.requested_languages.length
+    c.confirmation_nonce &&
+    JSON.stringify(requested) === JSON.stringify(c.requested_languages)
   )
     return;
   const rate = (
@@ -178,7 +172,7 @@ export async function requestConfirmation(
     )
   ).rows[0];
   await consent(db, updated, "pending-confirmation", [locale], provenance);
-  await queue(db, updated, "confirmation");
+  await queueConfirmation(db, updated);
 }
 export async function confirmNewsletter(token: string) {
   return transaction(async (db) => {
@@ -191,7 +185,11 @@ export async function confirmNewsletter(token: string) {
       JSON.stringify(languages(c.languages)) ===
         JSON.stringify(languages(c.requested_languages))
     )
-      return { ok: true, manageToken: newsletterToken(c, "manage") };
+      return {
+        ok: true,
+        contactId: c.id,
+        manageToken: newsletterToken(c, "manage"),
+      };
     const updated = (
       await db.query(
         "UPDATE shop.marketing_contacts SET status='subscribed',historical=false,languages=requested_languages,confirmed_at=now(),version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
@@ -205,14 +203,17 @@ export async function confirmNewsletter(token: string) {
       updated.languages,
       "shop-email-confirmation-v2",
     );
-    await queue(db, updated);
-    return { ok: true, manageToken: newsletterToken(updated, "manage") };
+    return {
+      ok: true,
+      contactId: updated.id,
+      manageToken: newsletterToken(updated, "manage"),
+    };
   });
 }
 function preferences(c: any) {
   return {
     email: c.email,
-    status: c.status,
+    status: c.status === "subscribed" && !c.confirmed_at ? "none" : c.status,
     languages: c.languages,
     suppression: c.suppression,
     version: c.version,
@@ -228,18 +229,19 @@ export async function saveNewsletterPreferences(input: unknown) {
     if (c.version !== d.version)
       throw new ShopError("Preferences changed. Reload before saving.", 409);
     const next = languages(d.languages);
-    if (d.subscribed && c.status !== "subscribed") {
+    if (d.subscribed && (c.status !== "subscribed" || !c.confirmed_at)) {
       const updated = (
         await db.query(
           "UPDATE shop.marketing_contacts SET requested_languages=$2,confirmation_nonce=$3,confirmation_expires_at=now()+interval '48 hours',confirmation_sent_at=now(),version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
           [c.id, next, randomUUID()],
         )
       ).rows[0];
-      await queue(db, updated, "confirmation");
+      await queueConfirmation(db, updated);
       return { ...preferences(updated), confirmationRequired: true };
     }
     const state = d.subscribed ? "subscribed" : "unsubscribed";
     if (
+      d.subscribed &&
       c.status === state &&
       JSON.stringify(languages(c.languages)) === JSON.stringify(next)
     )
@@ -251,7 +253,6 @@ export async function saveNewsletterPreferences(input: unknown) {
       )
     ).rows[0];
     await consent(db, updated, state, next, "shop-email-preferences-v2");
-    await queue(db, updated);
     return { ...preferences(updated), confirmationRequired: false };
   });
 }
@@ -302,10 +303,7 @@ export function newsletterConfirmationMail(c: any) {
         url: confirm,
       },
       secondary: {
-        label:
-          locale === "km"
-            ? "គ្រប់គ្រងជម្រើសអ៊ីមែល"
-            : "Manage email preferences",
+        label: locale === "km" ? "គ្រប់គ្រងជម្រើសអ៊ីមែល" : "Manage email preferences",
         url: manage,
       },
     }),
@@ -333,51 +331,6 @@ async function facts(db: DB, email: string) {
       (n / 100n).toString() + "." + (n % 100n).toString().padStart(2, "0"),
     lastOrder: r.last?.toISOString() || null,
   };
-}
-export async function discoverMarketingContacts(historical = false) {
-  // New post-install purchases are discovered durably; old purchases require the explicit backfill.
-  return transaction(async (db) => {
-    const emails = (
-      await db.query(
-        `WITH source AS (
-          SELECT lower(btrim(customer->>'email')) AS email,locale,created_at FROM shop.orders WHERE COALESCE(customer->>'email','')<>''
-          UNION ALL SELECT lower(btrim(data->>'email')),COALESCE(data->>'locale','en'),updated_at AS created_at FROM shop.customers c WHERE NOT archived AND COALESCE(data->>'email','')<>'' AND NOT EXISTS(SELECT 1 FROM shop.ghost_entries e WHERE e.customer_id=c.id) AND NOT EXISTS(SELECT 1 FROM shop.download_signups d WHERE d.customer_id=c.id)
-          UNION ALL SELECT lower(btrim(email)),locale,created_at FROM shop.consents WHERE status='opt-in' AND provenance='shop-form-v1'
-        ) SELECT DISTINCT ON (s.email) s.email,s.locale FROM source s WHERE ($1::boolean OR s.created_at>=(SELECT capture_from FROM shop.marketing_settings WHERE id=true)) AND NOT EXISTS(SELECT 1 FROM shop.marketing_contacts c WHERE c.email=s.email) ORDER BY s.email,s.created_at DESC`,
-        [historical],
-      )
-    ).rows;
-    let created = 0;
-    for (const r of emails
-      .filter((r) => z.email().max(254).safeParse(r.email).success)
-      .slice(0, 100)) {
-      if (!z.email().max(254).safeParse(r.email).success) continue;
-      const c = await ensureContact(db, r.email, historical);
-      await enrollCustomer(db, c, r.locale === "km" ? "km" : "en");
-      created++;
-    }
-    return created;
-  });
-}
-async function enrollCustomer(db: DB, c: any, locale: Locale) {
-  if (!["none", "pending"].includes(c.status) || c.suppression !== "none")
-    return c;
-  const selected = c.languages.length ? c.languages : [locale];
-  const updated = (
-    await db.query(
-      "UPDATE shop.marketing_contacts SET status='subscribed',languages=$2,requested_languages=$2,version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
-      [c.id, selected],
-    )
-  ).rows[0];
-  await consent(
-    db,
-    updated,
-    "owner-enrolled",
-    selected,
-    "owner-newsletter-enrollment-2026-10-26",
-  );
-  await queue(db, updated);
-  return updated;
 }
 export async function importMarketingConsent(input: unknown, apply = false) {
   const rows = z
@@ -464,7 +417,6 @@ export async function importMarketingConsent(input: unknown, apply = false) {
         updated.languages,
         "reviewed-marketing-import:" + digest(row.evidence).slice(0, 16),
       );
-      await queue(db, updated);
       summary.applied++;
     }
     const result = { ...summary, mode: "applied" };
@@ -486,120 +438,12 @@ export async function refreshMarketingFacts(limit = 25) {
     for (const c of contacts) {
       const data = await facts(db, c.email),
         h = digest(JSON.stringify(data));
-      if (["none", "pending"].includes(c.status)) {
-        const customer = (
-          await db.query(
-            "SELECT locale FROM shop.orders WHERE lower(btrim(customer->>'email'))=$1 UNION ALL SELECT COALESCE(data->>'locale','en') AS locale FROM shop.customers WHERE NOT archived AND lower(btrim(data->>'email'))=$1 LIMIT 1",
-            [c.email],
-          )
-        ).rows[0];
-        if (customer)
-          await enrollCustomer(db, c, customer.locale === "km" ? "km" : "en");
-      }
-      const updated = (
-        await db.query(
-          "UPDATE shop.marketing_contacts SET facts=$2,facts_hash=$3,evaluated_at=now() WHERE id=$1 RETURNING *",
-          [c.id, JSON.stringify(data), h],
-        )
-      ).rows[0];
-      if (h !== c.facts_hash || !c.last_synced_at) await queue(db, updated);
+      await db.query(
+        "UPDATE shop.marketing_contacts SET facts=$2,facts_hash=$3,evaluated_at=now() WHERE id=$1",
+        [c.id, JSON.stringify(data), h],
+      );
     }
     return contacts.length;
-  });
-}
-function remoteSuppression(remote: any) {
-  const rows = remote.doNotContact.filter((r: any) => r.channel === "email");
-  if (rows.some((r: any) => Number(r.reason) === 2)) return "bounced";
-  if (rows.some((r: any) => Number(r.reason) === 1)) return "unsubscribed";
-  return rows.length ? "manual" : "none";
-}
-async function syncContact(id: string, client: MauticClient) {
-  let c = (
-    await pool.query("SELECT * FROM shop.marketing_contacts WHERE id=$1", [id])
-  ).rows[0];
-  let remote = c.mautic_id
-    ? await client.contact(Number(c.mautic_id))
-    : await client.find(c.email);
-  if (!remote)
-    remote = await client.create({
-      email: c.email,
-      ppshop_contact_id: c.id,
-      ppshop_news_en: 0,
-      ppshop_news_km: 0,
-    });
-  if (emailOf(remote.fields.all.email) !== c.email)
-    throw new MauticError("contact_identity_review");
-  // Retain a mapping before further requests, including when the remote create acknowledgement was lost.
-  await pool.query(
-    "UPDATE shop.marketing_contacts SET mautic_id=$2 WHERE id=$1",
-    [id, remote.id],
-  );
-  c = await transaction(async (db) => {
-    const old = (
-      await db.query(
-        "SELECT * FROM shop.marketing_contacts WHERE id=$1 FOR UPDATE",
-        [id],
-      )
-    ).rows[0];
-    // A new remote contact has no knowledge of a previously imported bounce.
-    // Only an explicit reviewed correction may clear that local delivery block.
-    const observed = remoteSuppression(remote);
-    const suppression = old.suppression === "bounced" ? "bounced" : observed;
-    const state = suppression === "unsubscribed" ? "unsubscribed" : old.status;
-    if (suppression !== old.suppression || state !== old.status) {
-      const updated = (
-        await db.query(
-          "UPDATE shop.marketing_contacts SET suppression=$2,status=$3,confirmation_nonce=CASE WHEN $2='none' THEN confirmation_nonce ELSE NULL END,version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
-          [id, suppression, state],
-        )
-      ).rows[0];
-      if (state !== old.status)
-        await consent(
-          db,
-          updated,
-          state,
-          old.languages,
-          "mautic-channel-webhook-v1",
-        );
-      return updated;
-    }
-    return old;
-  });
-  const active = c.status === "subscribed" && c.suppression === "none";
-  const fields = {
-    ppshop_contact_id: c.id,
-    ppshop_name: c.facts.name || "",
-    ppshop_news_en: active && c.languages.includes("en") ? 1 : 0,
-    ppshop_news_km: active && c.languages.includes("km") ? 1 : 0,
-    ppshop_customer: c.facts.paidOrders > 0 ? 1 : 0,
-    ppshop_historical: c.historical ? 1 : 0,
-    ppshop_paid_orders: c.facts.paidOrders || 0,
-    ppshop_net_usd: c.facts.netUsd || "0.00",
-    ppshop_last_order: c.facts.lastOrder
-      ? c.facts.lastOrder.replace("T", " ").replace(/\.\d+Z$/, "")
-      : "",
-    ppshop_preferences_url:
-      storefrontUrl(
-        c.languages.includes("km") ? "km" : "en",
-        "/newsletter-preferences",
-      ) +
-      "#" +
-      newsletterToken(c, "manage"),
-  };
-  await client.update(remote.id, fields);
-  await transaction(async (db) => {
-    const fresh = (
-      await db.query(
-        "SELECT * FROM shop.marketing_contacts WHERE id=$1 FOR UPDATE",
-        [id],
-      )
-    ).rows[0];
-    if (fresh.version === c.version && fresh.facts_hash === c.facts_hash)
-      await db.query(
-        "UPDATE shop.marketing_contacts SET synced_hash=$2,last_synced_at=now() WHERE id=$1",
-        [id, digest(JSON.stringify(fields))],
-      );
-    else await queue(db, fresh);
   });
 }
 export async function runMarketingJobs(
@@ -607,17 +451,7 @@ export async function runMarketingJobs(
     mail: ReturnType<typeof newsletterConfirmationMail>,
     dedupe: string,
   ) => Promise<void>,
-  client = new MauticClient(),
 ) {
-  const enabled = (
-    await pool.query(
-      "SELECT enabled FROM shop.marketing_settings WHERE id=true",
-    )
-  ).rows[0].enabled;
-  if (enabled) {
-    await discoverMarketingContacts();
-    await refreshMarketingFacts();
-  }
   const results = [];
   const deadline = Date.now() + 25000;
   for (let i = 0; i < 5; i++) {
@@ -625,7 +459,7 @@ export async function runMarketingJobs(
     const job = await transaction(async (db) => {
       const j = (
         await db.query(
-          "SELECT * FROM shop.marketing_jobs WHERE ((state='pending' AND next_at<=now()) OR (state='running' AND lease_until<now())) AND ((kind='confirmation' AND (SELECT active_provider<>'none' FROM shop.email_delivery_settings WHERE id=true)) OR (kind='sync' AND (SELECT enabled FROM shop.marketing_settings WHERE id=true))) ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
+          "SELECT * FROM shop.marketing_jobs WHERE ((state='pending' AND next_at<=now()) OR (state='running' AND lease_until<now())) AND kind='confirmation' AND (SELECT active_provider<>'none' FROM shop.email_delivery_settings WHERE id=true) ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
         )
       ).rows[0];
       if (!j) return null;
@@ -638,7 +472,6 @@ export async function runMarketingJobs(
     });
     if (!job) break;
     try {
-      // Session-level lock prevents two leases for the same contact making concurrent remote creates.
       const connection = await pool.connect();
       try {
         const locked = (
@@ -649,20 +482,26 @@ export async function runMarketingJobs(
         ).rows[0].locked;
         if (!locked) throw new Error("contact_busy");
         try {
-          if (job.kind === "sync") await syncContact(job.contact_id, client);
-          else {
-            const c = (
-              await pool.query(
-                "SELECT * FROM shop.marketing_contacts WHERE id=$1",
-                [job.contact_id],
-              )
-            ).rows[0];
-            if (
-              c.confirmation_nonce === job.data.nonce &&
-              c.confirmation_expires_at?.getTime() > Date.now()
+          const c = (
+            await connection.query(
+              "SELECT * FROM shop.marketing_contacts WHERE id=$1",
+              [job.contact_id],
             )
-              await sendConfirmation(newsletterConfirmationMail(c), job.dedupe);
-          }
+          ).rows[0];
+          if (job.data.downloadId) {
+            const { downloadMail } = await import("./download-signups");
+            const message = await downloadMail(
+              connection,
+              c,
+              job.data.downloadId,
+            );
+            if (message) await sendConfirmation(message, job.dedupe);
+          } else if (
+            c.suppression === "none" &&
+            c.confirmation_nonce === job.data.nonce &&
+            c.confirmation_expires_at?.getTime() > Date.now()
+          )
+            await sendConfirmation(newsletterConfirmationMail(c), job.dedupe);
         } finally {
           await connection.query("SELECT pg_advisory_unlock(hashtext($1))", [
             "marketing:" + job.contact_id,
@@ -685,175 +524,10 @@ export async function runMarketingJobs(
       } else
         await pool.query(
           "UPDATE shop.marketing_jobs SET state=CASE WHEN tries>=10 THEN 'failed' ELSE 'pending' END,next_at=now()+interval '5 minutes',error=$3 WHERE id=$1 AND lease_token=$2",
-          [job.id, job.lease_token, publicMarketingError(e)],
+          [job.id, job.lease_token, "processing_failed"],
         );
       results.push({ id: job.id, ok: false });
     }
   }
   return results;
-}
-export async function receiveMauticWebhook(
-  raw: string,
-  signatureHeader: string | null,
-) {
-  const secret = process.env.MAUTIC_WEBHOOK_SECRET;
-  if (!secret) throw new ShopError("Webhook unavailable", 503);
-  const expected = createHmac("sha256", secret).update(raw).digest("base64");
-  if (!signatureHeader || !equal(expected, signatureHeader))
-    throw new ShopError("Webhook authentication failed", 401);
-  const input = z
-    .record(z.string(), z.array(z.unknown()))
-    .parse(JSON.parse(raw));
-  const events = input["mautic.lead_channel_subscription_changed"] || [];
-  if (events.length > 100) throw new ShopError("Webhook batch too large", 413);
-  return transaction(async (db) => {
-    const hash = digest(raw);
-    if (
-      !(
-        await db.query(
-          "INSERT INTO shop.marketing_webhook_receipts(hash) VALUES($1) ON CONFLICT DO NOTHING RETURNING hash",
-          [hash],
-        )
-      ).rowCount
-    )
-      return { ok: true };
-    for (const rawEvent of events) {
-      const event = z
-        .object({
-          channel: z.string(),
-          new_status: z.string(),
-          contact: z.object({ id: z.number().int().positive() }),
-        })
-        .passthrough()
-        .parse(rawEvent);
-      if (event.channel !== "email") continue;
-      const c = (
-        await db.query(
-          "SELECT * FROM shop.marketing_contacts WHERE mautic_id=$1 FOR UPDATE",
-          [event.contact.id],
-        )
-      ).rows[0];
-      if (!c) continue;
-      let updated = c;
-      if (["unsubscribed", "bounced", "manual"].includes(event.new_status))
-        updated = (
-          await db.query(
-            "UPDATE shop.marketing_contacts SET suppression=CASE WHEN suppression='bounced' THEN suppression ELSE 'review' END,confirmation_nonce=NULL,version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
-            [c.id],
-          )
-        ).rows[0];
-      // Never trust contactable callbacks as a new opt-in; inspect current DNC state through the API.
-      await queue(db, updated, "sync", "webhook:" + hash);
-    }
-    return { ok: true };
-  });
-}
-export async function marketingStatus(a: Actor) {
-  requireRole(a, ["admin", "manager"]);
-  const [settings, counts, jobs] = await Promise.all([
-    pool.query("SELECT * FROM shop.marketing_settings WHERE id=true"),
-    pool.query(
-      "SELECT status,suppression,count(*)::int AS count FROM shop.marketing_contacts GROUP BY status,suppression ORDER BY status,suppression",
-    ),
-    pool.query(
-      "SELECT id,kind,state,tries,error,created_at,next_at,finished_at FROM shop.marketing_jobs WHERE state<>'done' ORDER BY created_at DESC LIMIT 30",
-    ),
-  ]);
-  return {
-    settings: settings.rows[0],
-    configured: mauticConfigured(),
-    webhookConfigured: !!process.env.MAUTIC_WEBHOOK_SECRET,
-    counts: counts.rows,
-    jobs: jobs.rows,
-  };
-}
-export async function saveMarketingSettings(a: Actor, input: unknown) {
-  requireRole(a, ["admin", "manager"]);
-  const d = z
-    .object({
-      enabled: z.boolean(),
-      version: z.number().int().positive(),
-      reason: z.string().trim().min(1).max(1000),
-    })
-    .strict()
-    .parse(input);
-  if (d.enabled) {
-    requireConfigured();
-    if (!process.env.MAUTIC_WEBHOOK_SECRET)
-      throw new ShopError(
-        "Configure Mautic unsubscribe verification before enabling synchronization",
-        409,
-      );
-    const readiness = await new MauticClient().setup(false);
-    if (readiness.missingFields.length || readiness.missingSegments.length)
-      throw new ShopError(
-        "Finish the Mautic fields and audience setup before enabling synchronization",
-        409,
-      );
-  }
-  return transaction(async (db) => {
-    await db.query("SELECT pg_advisory_xact_lock(82193070)");
-    const c = (
-      await db.query(
-        "SELECT * FROM shop.marketing_settings WHERE id=true FOR UPDATE",
-      )
-    ).rows[0];
-    if (
-      d.enabled &&
-      (await db.query("SELECT enabled FROM shop.ghost_settings WHERE id=true"))
-        .rows[0]?.enabled
-    )
-      throw new ShopError(
-        "Disable Ghost synchronization before enabling Mautic",
-        409,
-      );
-    if (c.version !== d.version)
-      throw new ShopError(
-        "Marketing settings changed. Refresh before saving.",
-        409,
-      );
-    await db.query(
-      "UPDATE shop.marketing_settings SET enabled=$1,version=version+1 WHERE id=true",
-      [d.enabled],
-    );
-    await db.query(
-      "INSERT INTO shop.audit(id,actor,action,target,detail) VALUES($1,$2,$3,$4,$5)",
-      [
-        randomUUID(),
-        a.id,
-        "marketing-settings",
-        "marketing",
-        JSON.stringify({ enabled: d.enabled, reason: d.reason }),
-      ],
-    );
-    return { ok: true };
-  });
-}
-export async function retryMarketingJob(a: Actor, input: unknown) {
-  requireRole(a, ["admin", "manager"]);
-  const d = z
-    .object({ id: z.uuid(), reason: z.string().trim().min(1).max(1000) })
-    .strict()
-    .parse(input);
-  return transaction(async (db) => {
-    const j = (
-      await db.query(
-        "UPDATE shop.marketing_jobs SET state='pending',tries=0,next_at=now(),error=NULL,lease_token=NULL,lease_until=NULL WHERE id=$1 AND state='failed' RETURNING id",
-        [d.id],
-      )
-    ).rows[0];
-    if (!j)
-      throw new ShopError("Only failed marketing jobs can be retried", 409);
-    await db.query(
-      "INSERT INTO shop.audit(id,actor,action,target,detail) VALUES($1,$2,$3,$4,$5)",
-      [
-        randomUUID(),
-        a.id,
-        "marketing-retry",
-        d.id,
-        JSON.stringify({ reason: d.reason }),
-      ],
-    );
-    return { ok: true };
-  });
 }

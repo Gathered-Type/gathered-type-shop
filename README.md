@@ -68,7 +68,15 @@ wording to a prepared till, open **Setup → Refresh this POS** while online.
 Completed transactions keep their original wording. Choose **No tax** under
 **Staff → Settings → Tax** if the shop should charge no tax.
 
-To change the storefront name, icons, and POS name, edit `src/site-pack/defaults.json` and replace the corresponding files in `src/site-pack/assets/`. Rebuild the app to update POS release assets. Shop contact and receipt details are editable from Staff. See [.env.example](.env.example) for optional integrations. Finance report delivery, audience synchronization, and Google Analytics need explicit configuration.
+To change the storefront name, icons, and POS name, edit `src/site-pack/defaults.json` and replace the corresponding files in `src/site-pack/assets/`. Rebuild the app to update POS release assets. Shop contact and receipt details are editable from Staff. See [.env.example](.env.example) for optional integrations. Finance report delivery, Ghost synchronization, and Google Analytics need explicit configuration.
+
+### Newsletter signup and free downloads
+
+Purchases, customer profiles and contest entries never subscribe anyone. Checkout offers an unchecked book-news option. Readers confirm by email. Optional Ghost sync respects existing opt-outs and leaves earlier unconfirmed memberships for review.
+
+**Staff → Settings → Storefront → Free downloads** requires a subscription by default. Readers enter a name and email, agree to book news and receive one **Subscribe and download** link. Opening it within 48 hours confirms their subscription and opens the selected file. Samples stay open. Turn the setting off for direct downloads.
+
+Before publishing subscriber downloads, configure **Email delivery**, run the background jobs and test a link in a private browser. Keep the storefront URL correct for each language. Shop hides gated links in the catalog, but anyone with a direct media URL can still share it.
 
 ## Upgrading an existing installation
 

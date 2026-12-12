@@ -171,7 +171,7 @@ export class GhostClient {
       throw new ShopError("Review duplicate Ghost members", 409);
     const old = result.members[0];
     // A global opt-out wins even if a legacy response still lists memberships.
-    if (old?.subscribed === false) return;
+    if (old?.subscribed === false || (!old && !data.subscribed)) return;
     const config = ghostConfiguration();
     const scope = Object.values(config.newsletters);
     const desired = data.subscribed

@@ -3,6 +3,8 @@ import { getStorefrontLocale } from "@/server/storefront-localization";
 import { LocalizedProduct, localizedProductMetadata } from "@/components/localized-storefront";
 import { storefrontChannel, storefrontSlug } from "@/server/storefront-channel";
 import { productMetadata, localeUrl } from "@/server/seo";
+import { cookies } from "next/headers";
+import { downloadCookie, hasDownloadAccess } from "@/server/download-signups";
 import { notFound } from "next/navigation";
 import { StorefrontLink as Link } from "@/components/navigation-progress";
 import { catalog, publicProduct } from "@/server/commerce";
@@ -51,15 +53,19 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       decodeURIComponent(p.slug[locale] || "") === decodeURIComponent(slug),
   );
   if (!found) notFound();
-  const p = publicProduct({ ...found, ...found.localePolicies?.[locale] });
+  const settings = await storefrontSettings();
+  const downloadSignup =
+    settings.downloadSignup &&
+    !(await hasDownloadAccess((await cookies()).get(downloadCookie)?.value));
+  const p = publicProduct(
+    { ...found, ...found.localePolicies?.[locale] },
+    !downloadSignup,
+  );
   const other = locale === "en" ? "km" : "en";
   const originalLanguage = additionalBookLanguage(p.bookLanguage);
   const w = words[locale];
   const content = p.content?.[locale] || p.content?.[other];
-  const [backgrounds, { downloadSignup }] = await Promise.all([
-    Promise.all(p.images.map(imageBackground)),
-    storefrontSettings(),
-  ]);
+  const backgrounds = await Promise.all(p.images.map(imageBackground));
   const categories = [
     ...new Map(categoriesFor(p, locale).map((category) => [categoryKey(category), category])).values(),
   ];

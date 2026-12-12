@@ -10,12 +10,7 @@ import {
   resourceUrl,
   unavailableLegacyFile,
 } from "@/domain/book-resources";
-import {
-  DOWNLOAD_ACCESS_KEY,
-  downloadAccessValid,
-  signupGated,
-  signupWords,
-} from "@/domain/download-signups";
+import { signupGated, signupWords } from "@/domain/download-signups";
 import type { Locale } from "@/domain/types";
 import { DownloadSignupForm } from "./download-signup-form";
 
@@ -28,37 +23,28 @@ export function BookResources({
   resources: BookResource[];
   locale: Locale;
   productId?: string;
-  /** Ask for a name plus phone or email before gated files open. */
+  /** Require email subscription for full resources. */
   signup?: boolean;
 }) {
-  const [unlocked, setUnlocked] = useState(false),
-    [open, setOpen] = useState<string | null>(null),
-    [ready, setReady] = useState<{ id: string; newsletter: boolean } | null>(
-      null,
-    );
-  const links = useRef(new Map<string, HTMLAnchorElement>()),
-    buttons = useRef(new Map<string, HTMLButtonElement>());
+  const [open, setOpen] = useState<string | null>(null);
+  const [ready, setReady] = useState<string | null>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const notice = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (!signup) return;
-    try {
-      if (downloadAccessValid(localStorage.getItem(DOWNLOAD_ACCESS_KEY)))
-        setUnlocked(true);
-    } catch {
-      /* Storage unavailable: ask once for this visit. */
-    }
-  }, [signup]);
-  useEffect(() => {
-    // After signup, move to the file's real link so one tap opens it.
-    if (ready) links.current.get(ready.id)?.focus();
+    if (ready) notice.current?.focus();
   }, [ready]);
   const seen = new Set<string>();
   const visible = resources.filter((r) => {
     if (
       !r.shops.includes(locale) ||
-      !(resourceUrl(r.url) || unavailableLegacyFile(r.url))
+      !(
+        resourceUrl(r.url) ||
+        unavailableLegacyFile(r.url) ||
+        (signup && !r.url && signupGated(r))
+      )
     )
       return false;
-    const key = resourceKey(r.url);
+    const key = r.url ? resourceKey(r.url) : r.id;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -66,11 +52,7 @@ export function BookResources({
   if (!visible.length) return null;
   const s = signupWords[locale];
   const locked = (r: BookResource) =>
-    signup &&
-    !unlocked &&
-    !!productId &&
-    signupGated(r) &&
-    !unavailableLegacyFile(r.url);
+    signup && !!productId && signupGated(r) && !unavailableLegacyFile(r.url);
   return (
     <section className="book-resources" aria-labelledby="book-resources-title">
       <h3 id="book-resources-title">
@@ -140,7 +122,10 @@ export function BookResources({
                       if (el) buttons.current.set(r.id, el);
                       else buttons.current.delete(r.id);
                     }}
-                    onClick={() => setOpen(open === r.id ? null : r.id)}
+                    onClick={() => {
+                      setReady(null);
+                      setOpen(open === r.id ? null : r.id);
+                    }}
                   >
                     {icon}
                     <span>{action}</span>
@@ -154,11 +139,6 @@ export function BookResources({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${action} — ${title}`}
-                    aria-describedby={ready?.id === r.id ? readyId : undefined}
-                    ref={(el) => {
-                      if (el) links.current.set(r.id, el);
-                      else links.current.delete(r.id);
-                    }}
                   >
                     {icon}
                     <span>{action}</span>
@@ -175,18 +155,22 @@ export function BookResources({
                       setOpen(null);
                       buttons.current.get(r.id)?.focus();
                     }}
-                    onDone={(newsletter) => {
+                    onDone={() => {
                       setOpen(null);
-                      setUnlocked(true);
-                      setReady({ id: r.id, newsletter });
+                      setReady(r.id);
                     }}
                   />
                 </li>
               ) : null}
-              {ready?.id === r.id ? (
-                <li className="download-signup-ready" id={readyId}>
+              {ready === r.id ? (
+                <li
+                  className="download-signup-ready"
+                  id={readyId}
+                  ref={notice}
+                  tabIndex={-1}
+                >
                   <StatusMessage>{s.ready}</StatusMessage>
-                  {ready.newsletter ? <p>{s.readyEmail}</p> : null}
+                  <p>{s.readyEmail}</p>
                 </li>
               ) : null}
             </Fragment>
