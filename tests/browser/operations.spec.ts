@@ -96,10 +96,10 @@ test("staff stock history preserves a stale count and records receiving on deskt
   await login(page.request);
   const p = await book(page.request);
   try {
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Catalog", exact: true })
+      .getByRole("link", { name: "Catalog", exact: true })
       .click();
     await page.getByPlaceholder("Search title or SKU").fill(p.sku);
     const search = page.getByRole("searchbox", { name: "Search catalog" });
@@ -222,7 +222,7 @@ test("order queues, filtered totals, protected CSV and unpaid return controls ar
       expect(response.ok()).toBe(true);
       ids.push((await response.json()).order.id);
     }
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await expect(
       page
         .getByRole("navigation", { name: "Order work queues" })
@@ -336,7 +336,7 @@ test("KHR cash refund changes the live drawer balance and the immutable original
         version: `fx-${rate}-v1`,
       },
     });
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await page.getByLabel("Search orders").fill(placed.order.reference);
     await page
       .getByRole("button", { name: placed.order.reference, exact: true })
@@ -367,7 +367,7 @@ test("KHR cash refund changes the live drawer balance and the immutable original
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Cash sessions", exact: true })
+      .getByRole("link", { name: "Cash sessions", exact: true })
       .click();
     const session = page.locator("section.staff-card").filter({
       has: page.getByRole("heading", {
@@ -461,7 +461,7 @@ test("staff can collect and hand over pickups, ship paid orders, and recover can
     const cancelled = await place("pickup");
     const shipping = await place("delivery", "payway");
     const bankPickup = await place("pickup", "payway");
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await open(pickup.order.reference);
     await expect(
       workflow.getByRole("button", { name: "Mark picked up", exact: true }),
@@ -671,10 +671,10 @@ test("reader can use redacted reporting and stock history but cannot change oper
       ).status(),
     ).toBe(403);
     const page = await context.newPage();
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Catalog", exact: true })
+      .getByRole("link", { name: "Catalog", exact: true })
       .click();
     await page.getByLabel("Search catalog").fill(data.products[0].sku);
     await expect(
@@ -705,14 +705,14 @@ test("reader can use redacted reporting and stock history but cannot change oper
       .click();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Sales reports", exact: true })
+      .getByRole("link", { name: "Sales reports", exact: true })
       .click();
     await expect(
       page.getByRole("button", { name: "Export sales CSV" }),
     ).toBeVisible();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Activity log", exact: true })
+      .getByRole("link", { name: "Activity log", exact: true })
       .click();
     await expect(
       page.getByRole("heading", { name: "Activity log", exact: true }),

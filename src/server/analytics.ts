@@ -15,6 +15,7 @@ import {
   monthlyTotals,
   monthlyKeys,
   handoverKinds,
+  type AnalyticsBookActivity,
   type AnalyticsHandover,
   type AnalyticsReport,
   type AnalyticsMetrics,
@@ -267,7 +268,30 @@ export async function analyticsReport(
   previous_orders AS (SELECT * FROM eligible WHERE day BETWEEN $6::date AND $7::date),
   first_orders AS (SELECT customer_id,min(created_at) AS first_at FROM shop.orders WHERE ${paid} AND customer_id IS NOT NULL GROUP BY customer_id),
   visits AS (SELECT * FROM shop.analytics_visits WHERE started_at >= ($1::date::timestamp AT TIME ZONE $9::text) AND started_at < (($2::date+1)::timestamp AT TIME ZONE $9::text) AND ($3='all' OR locale=$3)),
-  events AS (SELECT e.*,v.locale FROM shop.analytics_events e JOIN shop.analytics_visits v ON v.id=e.visit_id WHERE e.created_at >= ($1::date::timestamp AT TIME ZONE $9::text) AND e.created_at < (($2::date+1)::timestamp AT TIME ZONE $9::text) AND ($3='all' OR v.locale=$3)) `;
+  events AS (SELECT e.*,v.locale FROM shop.analytics_events e JOIN shop.analytics_visits v ON v.id=e.visit_id WHERE e.created_at >= ($1::date::timestamp AT TIME ZONE $9::text) AND e.created_at < (($2::date+1)::timestamp AT TIME ZONE $9::text) AND ($3='all' OR v.locale=$3)),
+  historical AS (
+    SELECT h.* FROM shop.historical_sales h
+    WHERE $5::boolean AND h.released AND h.disposition='missing'
+      AND h.matched_order_id IS NULL AND h.matched_book_share_id IS NULL
+      AND h.occurred_on BETWEEN $1::date AND $2::date
+      AND ($3='all' OR h.locale=$3) AND ($4='all' OR h.channel=$4)
+      AND ($8='all' OR h.handover=$8)
+      AND (h.kind<>'paid' OR (
+        NOT EXISTS (
+          SELECT 1 FROM shop.orders o WHERE o.idempotency_key=
+            COALESCE(h.legacy_order_site,h.source)||':order:'||COALESCE(h.legacy_order_id,h.source_id)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM shop.legacy l JOIN shop.orders o ON o.id::text=l.target
+          WHERE l.type='order' AND l.site=COALESCE(h.legacy_order_site,h.source)
+            AND l.legacy_id=COALESCE(h.legacy_order_id,h.source_id)
+        )
+      ))
+  ), share_lines AS (
+    SELECT l.*,s.given_on FROM shop.book_shares s JOIN shop.book_share_lines l ON l.share_id=s.id
+    WHERE s.reversed_at IS NULL AND s.given_on BETWEEN $1::date AND $2::date
+      AND $3='all' AND $4='all' AND $8='all'
+  ) `;
   return transaction(async (db) => {
     await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     await db.query("SET LOCAL statement_timeout='8s'");
@@ -299,6 +323,7 @@ export async function analyticsReport(
       coverage,
       settings,
       monthly,
+      bookActivity,
     ] = await serial([
       () => query(summary("current_orders", "$1")),
       () => query(summary("previous_orders", "$6")),
@@ -340,7 +365,48 @@ export async function analyticsReport(
         ),
       () =>
         query(
-          `SELECT b.*,COALESCE((SELECT sum((o.returned->>b.id)::bigint) FROM current_orders o WHERE o.returned ? b.id),0)::text AS returned,(SELECT count(*)::int FROM events e WHERE e.product_id=b.id AND e.kind='page_view') AS views,(SELECT count(*)::int FROM events e WHERE e.product_id=b.id AND e.kind='download') AS downloads FROM (SELECT l->>'productId' AS id,max(l->>'sku') AS sku,max(l->>'title') AS title,sum((l->>'quantity')::bigint)::text AS units,sum(${bookLineSales})::text AS sales FROM current_orders o CROSS JOIN LATERAL jsonb_array_elements(quote->'lines') l GROUP BY l->>'productId') b ORDER BY b.units::bigint DESC,b.id LIMIT 10`,
+          `, title_lines AS (
+            SELECT l->>'productId' AS product_id, l->>'sku' AS sku, l->>'title' AS title,
+              'order' AS kind, (l->>'quantity')::bigint AS copies, ${bookLineSales} AS sales
+            FROM current_orders o CROSS JOIN LATERAL jsonb_array_elements(quote->'lines') l
+            UNION ALL
+            SELECT l.product_id, NULL, l.title, h.kind, l.copies::bigint, NULL
+            FROM historical h JOIN shop.historical_sale_lines l ON l.sale_id=h.id
+            UNION ALL
+            SELECT l.product_id, l.sku, COALESCE(l.title->>'en',l.title->>'km',l.title->>'es'),
+              'bookshare', l.quantity::bigint, NULL
+            FROM share_lines l
+          ), title_counts AS (
+            SELECT product_id, CASE WHEN product_id IS NULL THEN title END AS recorded_title,
+              max(sku) AS sku, max(title) AS title,
+              sum(copies) FILTER (WHERE kind='order') AS units,
+              sum(copies) FILTER (WHERE kind='order' AND sales>0) AS paid_copies,
+              sum(copies) FILTER (WHERE kind='paid') AS historical_copies,
+              sum(copies) FILTER (WHERE kind='bookshare') AS book_share_copies,
+              bool_or(kind='paid' AND copies IS NULL) AS unknown_historical_copies,
+              bool_or(kind='bookshare' AND copies IS NULL) AS unknown_book_share_copies,
+              sum(sales) AS sales
+            FROM title_lines GROUP BY product_id, 2
+          ), title_traffic AS (
+            SELECT product_id, count(*) FILTER (WHERE kind='page_view') AS views,
+              count(*) FILTER (WHERE kind='download') AS downloads
+            FROM events WHERE product_id IS NOT NULL GROUP BY product_id
+          ), title_returns AS (
+            SELECT r.key AS product_id, sum(r.value::bigint) AS returned
+            FROM current_orders o CROSS JOIN LATERAL jsonb_each_text(o.returned) r GROUP BY r.key
+          )
+          SELECT COALESCE('product:'||b.product_id,'unmapped:'||COALESCE(b.recorded_title,'')) AS "rowKey",
+            b.product_id AS id, COALESCE(p.sku,b.sku) AS sku,
+            COALESCE(p.data->'title'->>NULLIF($3,'all'),p.data->'title'->>'en',
+              p.data->'title'->>'km',p.data->'title'->>'es',b.title,b.sku) AS title,
+            b.units, COALESCE(b.paid_copies,0)+COALESCE(b.historical_copies,0) AS "paidCopies",
+            b.historical_copies AS "historicalCopies",
+            b.book_share_copies AS "bookShareCopies", b.unknown_historical_copies AS "unknownHistoricalCopies",
+            b.unknown_book_share_copies AS "unknownBookShareCopies", b.sales,
+            r.returned, e.views, e.downloads
+          FROM title_counts b LEFT JOIN shop.products p ON p.id=b.product_id
+          LEFT JOIN title_traffic e USING (product_id) LEFT JOIN title_returns r USING (product_id)
+          ORDER BY COALESCE(b.paid_copies,0)+COALESCE(b.historical_copies,0) DESC, title, "rowKey"`,
         ),
       () =>
         query(
@@ -363,6 +429,7 @@ export async function analyticsReport(
         query(`SELECT date_trunc('month',day)::date::text AS month, ${handover} AS kind,
         count(*)::int AS orders,
         COALESCE(sum((SELECT sum((l->>'quantity')::bigint) FROM jsonb_array_elements(quote->'lines') l)),0)::text AS units,
+        sum((SELECT sum((l->>'quantity')::bigint) FROM jsonb_array_elements(quote->'lines') l WHERE ${bookLineSales}>0)) AS paid_copies,
         COALESCE(sum((SELECT sum(value::bigint) FROM jsonb_each_text(COALESCE(returned,'{}'::jsonb)))),0)::text AS returned,
         COALESCE(sum((SELECT sum(${bookLineSales}) FROM jsonb_array_elements(quote->'lines') l)),0)::text AS "bookSales",
         COALESCE(sum((quote->>'shipping')::bigint),0)::text AS shipping,
@@ -371,6 +438,31 @@ export async function analyticsReport(
         COALESCE(sum((quote->>'total')::bigint-refunded),0)::text AS net,
         COALESCE(sum((quote->>'tax')::bigint-refunded_tax),0)::text AS tax
         FROM current_orders GROUP BY 1,2`),
+      () =>
+        query(`, book_activity AS (
+          SELECT h.kind, date_trunc('month',h.occurred_on::timestamp)::date AS month,
+            h.currency, h.amount_minor::bigint AS amount, l.copies,
+            l.unknown_copies, h.amount_minor IS NULL AS unknown_value
+          FROM historical h CROSS JOIN LATERAL (
+            SELECT sum(copies) AS copies, count(*)=0 OR bool_or(copies IS NULL) AS unknown_copies
+            FROM shop.historical_sale_lines WHERE sale_id=h.id
+          ) l
+          UNION ALL
+          SELECT 'bookshare', date_trunc('month',given_on::timestamp)::date,
+            'USD', sum(regular_unit::bigint*quantity),
+            sum(quantity), false, bool_or(regular_unit IS NULL)
+          FROM share_lines GROUP BY share_id,given_on
+        ), activity_counts AS (
+          SELECT kind, month::text AS month, count(*) AS records, sum(copies) AS copies,
+            count(*) FILTER (WHERE unknown_copies) AS "recordsWithUnknownCopies",
+            count(*) FILTER (WHERE unknown_value) AS "recordsWithUnknownValue"
+          FROM book_activity GROUP BY GROUPING SETS ((kind),(kind,month))
+        )
+        SELECT c.*, CASE WHEN c.month IS NULL THEN ARRAY(
+          SELECT jsonb_build_object('currency',a.currency,'amount',sum(a.amount)::text)
+          FROM book_activity a WHERE a.amount IS NOT NULL AND a.kind=c.kind
+          GROUP BY a.currency ORDER BY a.currency
+        ) END AS values FROM activity_counts c`),
     ]);
     const [previousDays, previousVisits, previousTraffic] = await serial([
       () =>
@@ -457,6 +549,32 @@ export async function analyticsReport(
       numeric(r, [...monthlyKeys]),
     ) as (AnalyticsHandover & { month: string })[];
     const ranges = monthRanges(f.from, f.to);
+    const activity = (
+      kind: "paid" | "bookshare",
+      month: string | null = null,
+    ): AnalyticsBookActivity => {
+      const row = bookActivity.rows.find(
+        (row) => row.kind === kind && row.month === month,
+      );
+      return {
+        records: exactMetric(row?.records),
+        copies: exactMetric(row?.copies),
+        recordsWithUnknownCopies: exactMetric(row?.recordsWithUnknownCopies),
+        recordsWithUnknownValue: exactMetric(row?.recordsWithUnknownValue),
+        values: (row?.values ?? []).map(
+          ({
+            currency,
+            amount,
+          }: {
+            currency: "USD" | "KHR";
+            amount: string;
+          }) => ({
+            currency,
+            amount: exactMetric(amount),
+          }),
+        ),
+      };
+    };
     return {
       filters: f,
       comparison: previous,
@@ -501,8 +619,34 @@ export async function analyticsReport(
       devices: devices.rows,
       channels: channels.rows.map((r) => numeric(r, ["count", "net"])),
       languages: languages.rows.map((r) => numeric(r, ["count", "net"])),
+      historicalSales: activity("paid"),
+      bookShare: activity("bookshare"),
+      copyMonths: ranges.map((range) => {
+        const historical = activity("paid", range.month);
+        const bookShare = activity("bookshare", range.month);
+        const shopCopies = monthly.rows
+          .filter((row) => row.month === range.month)
+          .reduce((copies, row) => copies + BigInt(row.paid_copies ?? 0), 0n);
+        return {
+          ...range,
+          paidCopies: exactMetric(shopCopies + BigInt(historical.copies)),
+          historicalCopies: historical.copies,
+          bookShareCopies: bookShare.copies,
+          unknownHistoricalCopies: historical.recordsWithUnknownCopies > 0,
+          unknownBookShareCopies: bookShare.recordsWithUnknownCopies > 0,
+        };
+      }),
       products: products.rows.map((r) =>
-        numeric(r, ["units", "sales", "returned", "views", "downloads"]),
+        numeric(r, [
+          "units",
+          "paidCopies",
+          "historicalCopies",
+          "bookShareCopies",
+          "sales",
+          "returned",
+          "views",
+          "downloads",
+        ]),
       ),
       resources: resources.rows,
       pages: pages.rows,

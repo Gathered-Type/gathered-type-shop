@@ -1,0 +1,7 @@
+{$APP_URL} {
+    @others not remote_ip {$SETUP_CLIENT_IP}
+    respond @others 403
+    reverse_proxy app:3210 {
+        header_up X-Real-IP {remote_host}
+    }
+}

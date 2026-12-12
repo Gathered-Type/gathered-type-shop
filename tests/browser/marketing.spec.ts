@@ -353,7 +353,7 @@ test("staff marketing health, busy locks and stale settings preserve review on d
   };
   await page.goto("/staff");
   await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Advanced", exact: true })
@@ -386,7 +386,7 @@ test("staff marketing health, busy locks and stale settings preserve review on d
   });
   await page.goto("/staff");
   await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Advanced", exact: true })

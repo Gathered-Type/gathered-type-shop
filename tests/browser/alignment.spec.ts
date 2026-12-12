@@ -244,7 +244,7 @@ async function section(page: Page, name: string) {
     await menu.click();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("link", { name, exact: true })
     .click();
   await expect(page.locator(".workspace-head h1")).toHaveText(name);
 }
@@ -442,7 +442,7 @@ for (const width of alignmentWidths) {
             await audit.screen("pages-new");
           }
         }
-        await page.goto("/staff#reconciliation");
+        await page.goto("/staff/reconciliation");
         await page.reload();
         await expect(page.locator(".workspace-head h1")).toHaveText(
           "Sync & exceptions",
@@ -462,7 +462,7 @@ for (const width of alignmentWidths) {
       await prepare(page, baseURL!);
       const audit = inspector(page, width);
       try {
-        await page.goto("/staff#settings/storefront");
+        await page.goto("/staff/settings#settings/storefront");
         await expect(page.locator(".settings-workspace")).toBeVisible();
         const navigation = page.locator(".settings-navigation");
         const picker = page.getByRole("combobox", { name: "Settings section" });
@@ -645,7 +645,7 @@ for (const width of alignmentWidths) {
       const audit = inspector(page, width);
       async function open(path: string, ready: string) {
         await page.goto(
-          `/staff?alignment=${encodeURIComponent(path)}#resellers/${path}`,
+          `/staff/resellers?alignment=${encodeURIComponent(path)}#resellers/${path}`,
           { waitUntil: "domcontentloaded" },
         );
         await expect(page.locator(ready).first()).toBeVisible();
@@ -754,7 +754,7 @@ for (const width of alignmentWidths) {
           await page.goto("/staff");
           await expect(page.locator(".staff-home")).toBeVisible();
           const names = (
-            await page.locator(".workspace-nav button").allTextContents()
+            await page.locator(".workspace-nav a").allTextContents()
           ).map((name) => name.trim());
           expect(names.length).toBeGreaterThan(1);
           for (const name of names) {

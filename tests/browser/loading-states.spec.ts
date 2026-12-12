@@ -279,7 +279,7 @@ for (const width of [390, 1440]) {
       }
       try {
         await page.goto(
-          screen.hash === "resellers" ? "/staff#resellers" : "/staff",
+          screen.hash === "resellers" ? "/staff/resellers" : "/staff",
         );
         if (screen.hash === "customers") {
           if (width < 1000)
@@ -288,7 +288,7 @@ for (const width of [390, 1440]) {
               .click();
           await page
             .locator(".workspace-nav")
-            .getByRole("button", { name: "Customers", exact: true })
+            .getByRole("link", { name: "Customers", exact: true })
             .click();
         }
         await reveal(page, screen.label);

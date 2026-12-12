@@ -279,7 +279,7 @@ test("free downloads ask once for a name and phone or email, then open directly"
 
     // Staff see both signups; phone is unverified and email awaits confirmation.
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/staff#settings/newsletters");
+    await page.goto("/staff/settings#settings/newsletters");
     const table = page.getByRole("region", { name: "Download signups" });
     await expect(table).toContainText(phoneName);
     await expect(table).toContainText("+12025550100 · unverified");
@@ -295,7 +295,7 @@ test("free downloads ask once for a name and phone or email, then open directly"
     expect(file).toContain(email);
 
     // Managers can turn the signup off; downloads then open directly.
-    await page.goto("/staff#settings/storefront");
+    await page.goto("/staff/settings#settings/storefront");
     const toggle = page.getByRole("switch", {
       name: "Ask for a signup before eBook and audio downloads",
     });

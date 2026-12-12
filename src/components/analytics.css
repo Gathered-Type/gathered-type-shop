@@ -868,3 +868,100 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.analytics-book-share {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 2.5fr);
+  gap: 24px;
+  margin-block: 28px 32px;
+}
+.analytics-book-share-summary {
+  border-inline-end: 1px solid var(--analytics-line);
+  padding-inline-end: 24px;
+}
+.analytics-book-share-summary h3,
+.analytics-book-share-trend h4 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.analytics-book-share-trend h4 {
+  font-size: 16px;
+}
+.analytics-book-share-summary p,
+.analytics-book-share-chart-footer {
+  margin: 8px 0 0;
+  color: var(--analytics-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.analytics-book-share-summary .analytics-book-share-total {
+  margin-top: 18px;
+}
+.analytics-book-share-total strong {
+  display: block;
+  color: var(--analytics-ink);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.analytics-book-share-trend {
+  min-width: 0;
+}
+.analytics-book-share-trend .analytics-panel-head {
+  margin-bottom: 0;
+}
+.analytics-book-share-chart {
+  height: 220px;
+  min-width: 0;
+}
+.analytics-book-share-chart-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.analytics-book-share-chart-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.analytics-book-share-incomplete,
+.analytics-book-share-chart-footer i {
+  fill: #fff;
+  stroke: var(--analytics-orange);
+  stroke-width: 2px;
+}
+.analytics-book-share-chart-footer i {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--analytics-orange);
+  border-radius: 50%;
+}
+.analytics-book-share-chart-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--analytics-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#analytics-monthly-copy-data {
+  scroll-margin-block-start: calc(var(--staff-chrome-height) + 24px);
+}
+@media (max-width: 680px) {
+  .analytics-book-share {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .analytics-book-share-summary {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--analytics-line);
+    padding-inline-end: 0;
+    padding-block-end: 16px;
+  }
+}

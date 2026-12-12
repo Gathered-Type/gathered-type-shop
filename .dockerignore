@@ -54,3 +54,6 @@ public/brand/
 public/book-mockups/
 public/pos/icon.svg
 mockups/templates/
+
+# Private local trial state and logs
+/.gt-local/

@@ -57,7 +57,7 @@ async function openSection(page: Page, name: string) {
     await menu.click();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("link", { name, exact: true })
     .click();
   await expect(page.locator(".workspace-head h1")).toHaveText(name);
   await loaded(page);
@@ -118,7 +118,7 @@ for (const width of [320, 390, 512, 768, 1024, 1440, 2000, 2560]) {
     await expect(dashboard).toBeVisible();
     const frame = (await dashboard.boundingBox())!;
     const names = await page
-      .locator(".workspace-nav .ui-button")
+      .locator(".workspace-nav a")
       .allTextContents();
     expect(names.length).toBeGreaterThan(10);
     for (const name of names.map((name) => name.trim())) {
@@ -149,7 +149,7 @@ for (const width of [320, 390, 512, 768, 1024, 1440, 2000, 2560]) {
         await contained(page);
       }
     }
-    await page.goto("/staff#reconciliation");
+    await page.goto("/staff/reconciliation");
     await page.reload();
     await expect(page.locator(".workspace-head h1")).toHaveText(
       "Sync & exceptions",
@@ -166,7 +166,7 @@ for (const width of [320, 768, 1440, 2560]) {
   }) => {
     const writes = await prepare(page, baseURL!);
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/staff#settings/storefront");
+    await page.goto("/staff/settings#settings/storefront");
     await expect(page.locator(".settings-workspace")).toBeVisible();
     const navigation = page.locator(".settings-navigation");
     const names = await navigation.locator("button").allTextContents();

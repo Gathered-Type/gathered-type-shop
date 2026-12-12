@@ -17,7 +17,7 @@ test("expired sign-in preserves a staff draft and requires an explicit retry", a
     data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
   });
   expect(login.ok()).toBe(true);
-  await page.goto("/staff#settings/storefront");
+  await page.goto("/staff/settings#settings/storefront");
   const reason = page.getByLabel("Low-stock threshold (available copies)", {
     exact: true,
   });

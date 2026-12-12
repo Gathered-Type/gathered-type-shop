@@ -28,7 +28,7 @@ async function start(page: Page, regular = false, khmer = false) {
   ).toBeVisible();
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await page
     .getByRole("button", {
       name: regular ? "Use regular editor" : "New book",

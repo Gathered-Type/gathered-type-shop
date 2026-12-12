@@ -229,7 +229,7 @@ test("staff controls retain named form values, required validation and a custom 
     });
     expect(policy.ok()).toBe(true);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     await page
       .getByRole("textbox", { name: "Search orders", exact: true })
       .fill(order.reference);
@@ -316,7 +316,7 @@ test("staff controls retain named form values, required validation and a custom 
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole("button", { name: "Clear date", exact: true }).click();
-    await page.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.getByRole("link", { name: "Catalog", exact: true }).click();
     await page.getByRole("button", { name: "New book", exact: true }).click();
     await capture(page, "staff-book-desktop");
     await page.setViewportSize({ width: 390, height: 1000 });

@@ -1,4 +1,5 @@
 "use client";
+import type { StaffSection } from "@/domain/staff-navigation";
 
 import brand from "@/domain/brand.json";
 import { useStaffLanguage } from "@/staff-languages/provider";
@@ -57,7 +58,7 @@ export function StaffDashboard({
   readError: string;
   onRetry: () => void;
   onTask: (queue: StaffTaskQueue) => void;
-  onSection: (section: string) => void;
+  onSection: (section: StaffSection) => void;
   onNewBook: () => void;
 }) {
   const { locale, t } = useStaffLanguage();

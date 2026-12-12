@@ -74,7 +74,7 @@ test("Ghost staff saved state, conflict recovery and contest card", async ({
     }),
   );
   await page.goto("/staff");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Ghost newsletters", exact: true })

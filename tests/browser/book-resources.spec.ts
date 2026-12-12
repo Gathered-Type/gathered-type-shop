@@ -222,7 +222,7 @@ test("file metadata survives regular/guided editing, rejects duplicates and dist
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/staff");
-    await page.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.getByRole("link", { name: "Catalog", exact: true }).click();
     await page.getByLabel("Search catalog").fill(sku);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = page.locator(".book-editor");
@@ -371,7 +371,7 @@ test("an unavailable legacy computer-file link is shown honestly and can be repa
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/staff");
-    await page.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.getByRole("link", { name: "Catalog", exact: true }).click();
     await page.getByLabel("Search catalog").fill(sku);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = page.locator(".book-editor");

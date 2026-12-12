@@ -103,6 +103,40 @@ export function AnalyticsSkeleton() {
             <SkeletonText key={metric}>{metric}</SkeletonText>
           ))}
         </div>
+        <section className="analytics-panel analytics-book-share">
+          <div className="analytics-book-share-summary">
+            <h3>
+              <SkeletonText>Book Share</SkeletonText>
+            </h3>
+            <p className="analytics-book-share-total">
+              <strong>
+                <SkeletonText>100</SkeletonText>
+              </strong>{" "}
+              <SkeletonText>recorded copies distributed</SkeletonText>
+            </p>
+            <p>
+              <SkeletonText>10 distributions</SkeletonText>
+            </p>
+          </div>
+          <div className="analytics-book-share-trend">
+            <div className="analytics-panel-head">
+              <div>
+                <h4>
+                  <SkeletonText>Copies distributed by month</SkeletonText>
+                </h4>
+                <p>
+                  <SkeletonText>
+                    Shop Book Share in the selected dates.
+                  </SkeletonText>
+                </p>
+              </div>
+            </div>
+            <div className="analytics-book-share-chart ui-skeleton" />
+            <div className="analytics-book-share-chart-footer">
+              <SkeletonText>View monthly copy data</SkeletonText>
+            </div>
+          </div>
+        </section>
         <section className="analytics-panel">
           <div className="analytics-panel-head">
             <h3>

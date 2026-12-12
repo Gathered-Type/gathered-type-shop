@@ -12,7 +12,7 @@ async function open(page: Page, baseURL: string) {
     data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
   });
   expect(login.ok()).toBe(true);
-  await page.goto("/staff#settings/storefront");
+  await page.goto("/staff/settings#settings/storefront");
   await page.getByLabel("Low-stock threshold (available copies)").fill("457");
 }
 async function select(page: Page, name: string) {

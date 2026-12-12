@@ -216,7 +216,7 @@ test("settings add and disable occasional payment options, retaining drafts and 
     existingIndex >= 0 ? existingIndex + 1 : original.methods.length + 1;
   const label = "Other ministry payment " + crypto.randomUUID().slice(0, 8);
   try {
-    await page.goto("/staff#settings/payments");
+    await page.goto("/staff/settings#settings/payments");
     await expect(
       page.getByRole("heading", { name: "Payment options", exact: true }),
     ).toBeVisible();

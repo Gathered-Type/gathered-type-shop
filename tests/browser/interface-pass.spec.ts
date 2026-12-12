@@ -199,13 +199,13 @@ test("Staff task searches, mobile forms, empty tables and dialog validation rema
       json: { error: "No operations are performed in this layout test" },
     });
   });
-  await page.goto("/staff#orders");
+  await page.goto("/staff/orders");
   const nav = page.locator(".staff>aside");
   await page.getByLabel("Search orders").fill("NO-ORDER-MATCH");
   await expect(
     page.getByRole("heading", { name: "No orders in this view" }),
   ).toBeVisible();
-  await nav.getByRole("button", { name: "Catalog", exact: true }).click();
+  await nav.getByRole("link", { name: "Catalog", exact: true }).click();
   await expect(page.getByLabel("Search catalog")).toHaveValue("");
   await expect(page.locator(".table-wrap tbody tr")).toHaveCount(6);
   await page.getByLabel("Search catalog").fill("NO-BOOK-MATCH");
@@ -224,7 +224,7 @@ test("Staff task searches, mobile forms, empty tables and dialog validation rema
     page.getByRole("button", { name: "Clear filters", exact: true }),
   ).toBeInViewport();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await nav.getByRole("button", { name: "Orders", exact: true }).click();
+  await nav.getByRole("link", { name: "Orders", exact: true }).click();
   await expect(page.getByLabel("Search orders")).toHaveValue("NO-ORDER-MATCH");
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
@@ -245,7 +245,7 @@ test("Staff task searches, mobile forms, empty tables and dialog validation rema
     region.getByRole("button", { name: "View order", exact: true }).first(),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await nav.getByRole("button", { name: "Cash sessions", exact: true }).click();
+  await nav.getByRole("link", { name: "Cash sessions", exact: true }).click();
   if (sample.sessions.length) {
     await page.setViewportSize({ width: 390, height: 1000 });
     const first = page.getByLabel("Counted USD", { exact: true }),
@@ -256,7 +256,7 @@ test("Staff task searches, mobile forms, empty tables and dialog validation rema
     expect(b!.y - a!.y).toBeLessThanOrEqual(105);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await nav.getByRole("button", { name: "Customers", exact: true }).click();
+  await nav.getByRole("link", { name: "Customers", exact: true }).click();
   await expect(
     page.locator(".customer-directory tbody tr").first(),
   ).toBeVisible();
@@ -276,7 +276,7 @@ test("Staff task searches, mobile forms, empty tables and dialog validation rema
     .poll(() => customers.evaluate((el) => el.scrollLeft))
     .toBeGreaterThan(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await nav.getByRole("button", { name: "Orders", exact: true }).click();
+  await nav.getByRole("link", { name: "Orders", exact: true }).click();
   await page
     .getByRole("button", { name: sample.orders[0].reference, exact: true })
     .click();

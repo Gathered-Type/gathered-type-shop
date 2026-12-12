@@ -48,7 +48,7 @@ async function emailCount(email: string) {
 }
 async function open(page: Page) {
   await page.goto("/staff");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Email delivery", exact: true })

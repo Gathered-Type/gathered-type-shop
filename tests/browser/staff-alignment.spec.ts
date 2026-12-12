@@ -74,7 +74,7 @@ test("staff form controls, account rows and page fields align at desktop and pho
     if (await menu.isVisible()) await menu.click();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Staff", exact: true })
+      .getByRole("link", { name: "Staff", exact: true })
       .click();
     const form = page.locator(".staff-add");
     const fields = [
@@ -128,7 +128,7 @@ test("staff form controls, account rows and page fields align at desktop and pho
     if (await menu.isVisible()) await menu.click();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Pages", exact: true })
+      .getByRole("link", { name: "Pages", exact: true })
       .click();
     await page.getByRole("button", { name: "New page", exact: true }).click();
     const pageForm = page.locator(".page-editor");

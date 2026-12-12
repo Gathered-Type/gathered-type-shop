@@ -89,9 +89,9 @@ it("reports each configured business day with paid current orders only", async (
   expect(first.products[0].sales).toBeGreaterThan(0);
   expect(second).toMatchObject({ date: "2026-11-11", orders: 1, units: 2, net: quote.total, visits: 1, pageViews: 1, downloads: 0 });
 });
-it("adds up to the staff analytics report for the same days", async () => {
+it("adds up to current-shop staff analytics for the same days", async () => {
   const result = await insightsExport(range);
-  const report = await analytics.analyticsReport({ id: "test-reader", role: "reader" }, { from: "2026-11-10", to: "2026-11-11" });
+  const report = await analytics.analyticsReport({ id: "test-reader", role: "reader" }, { from: "2026-11-10", to: "2026-11-11", history: "current" });
   const total = (key: "orders" | "net" | "gross" | "refunded" | "units" | "visits" | "pageViews" | "downloads") =>
     result.days.reduce((sum, day) => sum + day[key], 0);
   expect(total("orders")).toBe(report.current.paidOrders);

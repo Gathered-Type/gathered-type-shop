@@ -259,7 +259,7 @@ async function responsive(page: Page, name: string) {
 
 async function openBooks(page: Page, reseller: ResellerTerms, opening = false) {
   await page.goto(
-    `/staff#resellers/${opening ? "opening" : "deliver"}/${reseller.id}`,
+    `/staff/resellers#resellers/${opening ? "opening" : "deliver"}/${reseller.id}`,
   );
   await expect(
     page.getByRole("heading", { name: "Choose a reseller" }),
@@ -314,7 +314,7 @@ test("scrolls a long reseller list and closes it after choosing by keyboard", as
     route.fulfill({ json: overview }),
   );
   await page.setViewportSize({ width: 390, height: 640 });
-  await page.goto("/staff#resellers/deliver");
+  await page.goto("/staff/resellers#resellers/deliver");
   const select = page.getByRole("combobox", { name: "Reseller", exact: true });
   await expect(select).toBeEnabled();
   await select.press("Enter");
@@ -375,7 +375,7 @@ test("adds a reseller, searches and scans books, retries a lost delivery respons
   const second = await fixture(page.request, "Search");
   const name = `Consignment Browser ${crypto.randomUUID().slice(0, 8)}`;
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/staff#resellers");
+  await page.goto("/staff/resellers");
   await page.getByRole("button", { name: "Add reseller" }).click();
   const addDialog = page.getByRole("dialog", { name: "Add reseller" });
   const tax = addDialog.getByRole("combobox", { name: "Tax treatment" });
@@ -459,6 +459,7 @@ test("adds a reseller, searches and scans books, retries a lost delivery respons
     page.getByRole("heading", { name: "Consignment delivery note" }),
   ).toBeVisible();
   expect(retry).toEqual(original);
+  expect(new URL(page.url()).pathname).toBe("/staff/resellers");
   expect(new URL(page.url()).hash).toBe(`#resellers/deliveries/${receipt!.id}`);
   expect(await stock(page.request, first.id)).toBe(18);
   expect(await stock(page.request, second.id)).toBe(19);
@@ -469,7 +470,7 @@ test("adds a reseller, searches and scans books, retries a lost delivery respons
     page.getByRole("heading", { name: "Consignment delivery note" }),
   ).toBeVisible();
   await responsive(page, "print");
-  await page.goto(`/staff#resellers/${resellerId}`);
+  await page.goto(`/staff/resellers#resellers/${resellerId}`);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await responsive(page, "reseller");
   await page.getByRole("link", { name: "Back to resellers" }).click();
@@ -486,7 +487,7 @@ test("draws on a phone, survives rotation and upload response loss, and prints t
   const reseller = await createReseller(page.request, "Drawn");
   const receipt = await delivery(page.request, reseller.id, book.id);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/staff#resellers/deliveries/${receipt.id}/sign`);
+  await page.goto(`/staff/resellers#resellers/deliveries/${receipt.id}/sign`);
   await page
     .getByRole("textbox", { name: "Signer name" })
     .fill("Synthetic recipient");
@@ -632,7 +633,7 @@ test("uploads a signed note photo as a private JPEG scaled to 2,400 pixels", asy
   const book = await fixture(page.request, "Photo");
   const reseller = await createReseller(page.request, "Photo");
   const receipt = await delivery(page.request, reseller.id, book.id);
-  await page.goto(`/staff#resellers/deliveries/${receipt.id}/photo`);
+  await page.goto(`/staff/resellers#resellers/deliveries/${receipt.id}/photo`);
   await page
     .getByRole("textbox", { name: "Signer name" })
     .fill("Synthetic paper signer");
@@ -714,14 +715,14 @@ test("cashier can deliver and acknowledge but cannot change terms, discounts, or
   try {
     await login(context.request, identity);
     const cashier = await context.newPage();
-    await cashier.goto("/staff#resellers");
+    await cashier.goto("/staff/resellers");
     await expect(
       cashier.getByRole("heading", { name: "All resellers" }),
     ).toBeVisible();
     await expect(
       cashier.getByRole("button", { name: "Add reseller" }),
     ).toHaveCount(0);
-    await cashier.goto(`/staff#resellers/${reseller.id}`);
+    await cashier.goto(`/staff/resellers#resellers/${reseller.id}`);
     await expect(
       cashier.getByRole("link", { name: "Deliver books" }),
     ).toBeVisible();
@@ -753,7 +754,7 @@ test("cashier can deliver and acknowledge but cannot change terms, discounts, or
     await expect(
       cashier.getByRole("textbox", { name: /discount/ }),
     ).toHaveCount(0);
-    await cashier.goto(`/staff#resellers/deliveries/${receipt.id}`);
+    await cashier.goto(`/staff/resellers#resellers/deliveries/${receipt.id}`);
     await expect(
       cashier.getByRole("link", { name: "Collect signature" }),
     ).toBeVisible();
@@ -791,7 +792,7 @@ test("opening balance leaves shop stock unchanged and voiding a stock delivery r
   expect(await stock(page.request, book.id)).toBe(20);
   const normal = await delivery(page.request, reseller.id, book.id);
   expect(await stock(page.request, book.id)).toBe(19);
-  await page.goto(`/staff#resellers/deliveries/${normal.id}`);
+  await page.goto(`/staff/resellers#resellers/deliveries/${normal.id}`);
   await page.getByRole("button", { name: "Void delivery" }).click();
   const dialog = page.getByRole("dialog", { name: "Void delivery" });
   await dialog
@@ -816,7 +817,7 @@ test("version conflicts preserve edits and allow staff to reload without overwri
 }) => {
   await login(page.request);
   const reseller = await createReseller(page.request, "Version");
-  await page.goto(`/staff#resellers/${reseller.id}`);
+  await page.goto(`/staff/resellers#resellers/${reseller.id}`);
   await page.getByRole("button", { name: "Edit terms" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit terms" });
   await dialog
@@ -874,7 +875,7 @@ test("admin settings preserve a versioned request across reload and retry", asyn
       await route.fulfill({ json: updated });
     }
   });
-  await page.goto("/staff#settings/resellers");
+  await page.goto("/staff/settings#settings/resellers");
   const setting = page.getByRole("switch", { name: "Read photos and PDFs" });
   await expect(setting).toBeEnabled();
   await setting.setChecked(!baseline.readDocuments);
@@ -895,7 +896,7 @@ test("admin settings preserve a versioned request across reload and retry", asyn
 });
 
 async function startSales(page: Page, reseller: ResellerTerms) {
-  await page.goto(`/staff#resellers/sales/${reseller.id}`);
+  await page.goto(`/staff/resellers#resellers/sales/${reseller.id}`);
   await expect(
     page.getByRole("heading", { name: "Reseller and period" }),
   ).toBeVisible();
@@ -1088,7 +1089,7 @@ test("learns a spreadsheet, resolves book matches, records sales and payment onc
   await expect(
     page.getByRole("button", { name: "All rows (2)" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.goto(`/staff#resellers/${reseller.id}`);
+  await page.goto(`/staff/resellers#resellers/${reseller.id}`);
   await expect(page.getByText("Read from spreadsheet")).toBeVisible();
   await expect(page.getByText("Monthly sales")).toBeVisible();
   await responsive(page, "reseller-account-formats");
@@ -1199,7 +1200,7 @@ test("returns a split book, adjusts each way and voids the entries with their st
   const reseller = await createReseller(page.request, "Account");
   const book = await fixture(page.request, "Return and adjust");
   await delivery(page.request, reseller.id, book.id, 10);
-  await page.goto(`/staff#resellers/return/${reseller.id}`);
+  await page.goto(`/staff/resellers#resellers/return/${reseller.id}`);
   await expect(
     page.getByRole("heading", { name: "Record a return" }),
   ).toBeVisible();
@@ -1261,7 +1262,7 @@ test("returns a split book, adjusts each way and voids the entries with their st
   const original = await account(page.request, reseller.id);
   expect(original.account.balance).toBe(138);
   expect(original.holdings[0].held).toBe(4);
-  await page.goto(`/staff#resellers/${reseller.id}`);
+  await page.goto(`/staff/resellers#resellers/${reseller.id}`);
   const voids = [
     ["report", "sales report", undefined, 5, 50],
     ["payment", "payment", undefined, 5, 100],
@@ -1571,7 +1572,7 @@ test("reader can see reseller activity with no documents or operational actions"
   try {
     await login(context.request, identity);
     const reader = await context.newPage();
-    await reader.goto(`/staff#resellers/${reseller.id}`);
+    await reader.goto(`/staff/resellers#resellers/${reseller.id}`);
     await expect(
       reader.getByRole("heading", { name: "Books held" }),
     ).toBeVisible();
@@ -1907,7 +1908,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
 
     await test.step("Open a 30% no-tax account and deliver two FIFO price lots", async () => {
       const name = `Consignment Rehearsal ${suffix}`;
-      await page.goto("/staff#resellers");
+      await page.goto("/staff/resellers");
       await page.getByRole("button", { name: "Add reseller" }).click();
       await page.getByRole("textbox", { name: "English name" }).fill(name);
       await page.getByRole("combobox", { name: "Tax treatment" }).click();
@@ -1940,7 +1941,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
       expect(await shopQuantities()).toEqual(Array(23).fill(20));
       openingReference = (await account(admin, id)).timeline[0].reference;
 
-      await page.goto(`/staff#resellers/deliver/${id}`);
+      await page.goto(`/staff/resellers#resellers/deliver/${id}`);
       await chooseDeliveryDate(page, 1);
       await page.getByRole("button", { name: "Continue to books" }).click();
       for (const [index, book] of books.entries()) {
@@ -2369,7 +2370,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
         browser,
         "cashier",
         async (cashier) => {
-          await cashier.goto(`/staff#resellers/${reseller.id}`);
+          await cashier.goto(`/staff/resellers#resellers/${reseller.id}`);
           for (const action of [
             "Record opening balance",
             "Record sales and payment",
@@ -2407,7 +2408,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
             "Synthetic cashier handover",
             "signing-rehearsal-cashier",
           );
-          await cashier.goto(`/staff#resellers/${reseller.id}`);
+          await cashier.goto(`/staff/resellers#resellers/${reseller.id}`);
           await cashier
             .getByRole("link", { name: "Record a return", exact: true })
             .click();
@@ -2435,7 +2436,7 @@ test("rehearses two 24-row consignment periods with FIFO prices, stock, exports 
       );
 
       await asResellerRole(admin, browser, "reader", async (reader) => {
-        await reader.goto(`/staff#resellers/${reseller.id}`);
+        await reader.goto(`/staff/resellers#resellers/${reseller.id}`);
         await expect(
           reader.getByRole("heading", { name: "Books held" }),
         ).toBeVisible();

@@ -86,7 +86,7 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
     });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/staff#orders");
+  await page.goto("/staff/orders");
   await expect(
     page.getByRole("button", { name: "Past 30 days", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -135,11 +135,14 @@ test("staff date defaults, aligned filters and full-set payment charts work acro
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page
     .locator(".workspace-nav")
-    .getByRole("button", { name: "Sales reports", exact: true })
+    .getByRole("link", { name: "Sales reports", exact: true })
     .click();
+  await expect(page).toHaveURL(/\/staff\/reports$/);
+  await page.reload();
   await expect(
     page.getByRole("heading", { name: "How orders were paid" }),
   ).toBeVisible();
+  expect(queries.at(-1)?.has("scope")).toBe(false);
   await expect(page.locator(".sales-report-totals")).toContainText("$1234.56");
   await expect(page.locator(".sales-report-totals")).toContainText("78");
   await expect(

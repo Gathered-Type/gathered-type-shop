@@ -53,7 +53,7 @@ export const account = {
   timeline: [],
 };
 export const resellerEndpoint = "/shop-api/resellers";
-export const resellerPath = "/staff#resellers/";
+export const resellerPath = "/staff/resellers#resellers/";
 export const readOverview = (page: Page) =>
   page.route(
     (url) => url.pathname === resellerEndpoint,

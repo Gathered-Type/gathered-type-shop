@@ -1,4 +1,5 @@
 "use client";
+import { writeStaffHistory } from "@/lib/staff-history";
 import { useStaffListSort } from "./staff-sort";
 import { sortDate } from "@/domain/list-sorting";
 import { LoadingRegion } from "./ui/loading";
@@ -89,6 +90,15 @@ export default function Resellers({
   useEffect(() => {
     const read = () =>
       setRoute(window.location.hash.slice(1).split("/").slice(1));
+    if (
+      window.location.pathname === "/staff" &&
+      window.location.hash.startsWith("#resellers")
+    ) {
+      const path = window.location.hash
+        .slice("#resellers".length)
+        .replace(/^\//, "");
+      writeStaffHistory(resellerHref(path), "replace");
+    }
     read();
     const changed = () => {
       read();
@@ -97,7 +107,11 @@ export default function Resellers({
       window.scrollTo({ top: 0, behavior: "instant" });
     };
     window.addEventListener("hashchange", changed);
-    return () => window.removeEventListener("hashchange", changed);
+    window.addEventListener("popstate", changed);
+    return () => {
+      window.removeEventListener("hashchange", changed);
+      window.removeEventListener("popstate", changed);
+    };
   }, []);
   function navigate(
     path: string,
@@ -105,8 +119,7 @@ export default function Resellers({
     options: { replace?: boolean; keepFocus?: boolean } = {},
   ) {
     const href = resellerHref(path);
-    if (options.replace) window.history.replaceState(null, "", href);
-    else window.history.pushState(null, "", href);
+    writeStaffHistory(href, options.replace ? "replace" : "push");
     setRoute(path.split("/").filter(Boolean));
     setNotice(message);
     if (options.keepFocus) return;

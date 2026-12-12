@@ -81,7 +81,7 @@ async function openOrder(page: Page, order: Order, role = "manager") {
       },
     }),
   );
-  await page.goto("/staff#orders");
+  await page.goto("/staff/orders");
   await page.getByRole("button", { name: "All orders", exact: true }).click();
   await page
     .getByRole("button", { name: order.reference, exact: true })

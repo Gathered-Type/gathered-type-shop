@@ -88,7 +88,7 @@ test("shop defaults to sessionless POS with isolated duplicate tabs, durable off
   const first = await context.newPage();
   try {
     await first.goto("/staff");
-    await first.getByRole("button", { name: "Settings", exact: true }).click();
+    await first.getByRole("link", { name: "Settings", exact: true }).click();
     await first
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("button", { name: "POS & cash", exact: true })
@@ -254,7 +254,7 @@ test("shop defaults to sessionless POS with isolated duplicate tabs, durable off
     const settings = await context.newPage();
     await settings.goto("/staff");
     await settings
-      .getByRole("button", { name: "Settings", exact: true })
+      .getByRole("link", { name: "Settings", exact: true })
       .click();
     await settings
       .getByRole("navigation", { name: "Settings sections" })

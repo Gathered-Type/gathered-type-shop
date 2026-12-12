@@ -239,6 +239,7 @@ export function prepareSite(root = project) {
     operations: {
       timeZone: operations.timeZone,
       weekStartsOn: operations.weekStartsOn,
+      includeAnalyticsHistory: operations.includeAnalyticsHistory === true,
       accountingCurrency: operations.accountingCurrency,
       alternateCashCurrency: operations.alternateCashCurrency,
       alternateCashLabel: operations.alternateCashLabel,

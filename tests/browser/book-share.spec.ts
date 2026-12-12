@@ -80,7 +80,7 @@ test("staff records a free multi-book giveaway, recovers a lost response once, r
     await page.goto("/staff");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     await expect(
       page.getByRole("heading", { name: "Give books through Book Share" }),
@@ -138,7 +138,7 @@ test("staff records a free multi-book giveaway, recovers a lost response once, r
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     await expect(
       page.getByLabel("Recipient ministry / organization", { exact: true }),
@@ -169,7 +169,7 @@ test("staff records a free multi-book giveaway, recovers a lost response once, r
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Retry saved request", exact: true })
@@ -274,7 +274,7 @@ test("Book Share combobox supports keyboard choice, scan retries, empty results 
     await page.goto("/staff");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     const input = page.getByRole("combobox", {
       name: "Find or scan a book",
@@ -493,7 +493,7 @@ test("shortage and browser storage failures retain inputs; report outages hide s
     await page.goto("/staff");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     await page
       .getByLabel("Recipient ministry / organization", { exact: true })
@@ -648,7 +648,7 @@ test("keeps the installation date and draft, then hands minimized Undo to a guar
       });
     await page
       .getByRole("navigation", { name: "Workspace sections" })
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
 
     const date = page.getByRole("button", { name: "Date given", exact: true });

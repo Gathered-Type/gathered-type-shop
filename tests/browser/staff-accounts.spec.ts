@@ -51,7 +51,7 @@ test("an admin invites staff, who choose their own password, and can disable the
   const id = crypto.randomUUID().slice(0, 8);
   const email = `cashier-${id}@localhost.test`;
   await signIn(page, env.BOOTSTRAP_EMAIL, env.BOOTSTRAP_PASSWORD);
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill(`Test cashier ${id}`);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Role", { exact: true }).selectOption("cashier");
@@ -100,7 +100,7 @@ test("an admin invites staff, who choose their own password, and can disable the
   ).toBeVisible();
   // Cashiers cannot manage staff.
   await expect(
-    cashier.getByRole("button", { name: "Staff", exact: true }),
+    cashier.getByRole("link", { name: "Staff", exact: true }),
   ).toHaveCount(0);
   expect(
     (
@@ -161,7 +161,7 @@ test("managers edit the shop's pages in the workspace, and /admin leads there", 
 }) => {
   const slug = `test-page-${crypto.randomUUID().slice(0, 8)}`;
   await signIn(page, env.BOOTSTRAP_EMAIL, env.BOOTSTRAP_PASSWORD);
-  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await page.getByRole("link", { name: "Pages", exact: true }).click();
   await page.getByRole("button", { name: "New page", exact: true }).click();
   await page.getByLabel("Address", { exact: true }).fill(slug);
   await page.getByLabel("Published in both shops").check();
@@ -185,7 +185,7 @@ test("managers edit the shop's pages in the workspace, and /admin leads there", 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/staff$/);
   // Leave the fixture unpublished.
-  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await page.getByRole("link", { name: "Pages", exact: true }).click();
   await page
     .locator(".staff-list li", { hasText: slug })
     .getByRole("button", { name: "Edit" })

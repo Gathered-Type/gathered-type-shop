@@ -24,7 +24,7 @@ async function open(page: Page, baseURL: string) {
 async function select(page: Page, name: string) {
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("link", { name, exact: true })
     .click();
 }
 async function recover(page: Page) {
@@ -362,5 +362,5 @@ test("Ghost CSV session recovery retains the settings draft and the current page
   await expect(
     pane.getByLabel("Reason for this change", { exact: true }),
   ).toHaveValue("Retained Ghost draft");
-  await expect(page).toHaveURL(/#settings\/newsletters$/);
+  await expect(page).toHaveURL(/\/staff\/settings#settings\/newsletters$/);
 });

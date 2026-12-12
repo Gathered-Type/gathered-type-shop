@@ -29,7 +29,7 @@ async function login(page: Page) {
   ).toBeVisible();
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
 }
 
 /** A flat 5.5 x 8.5 inch cover exported on a white page, as staff often receive them. */

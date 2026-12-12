@@ -76,7 +76,7 @@ test("customer directory creates, edits and archives profiles while preserving l
   let id = "",
     orderId = "";
   await page.goto("/staff");
-  await page.getByRole("button", { name: "Customers", exact: true }).click();
+  await page.getByRole("link", { name: "Customers", exact: true }).click();
   await page.getByRole("button", { name: "Add customer", exact: true }).click();
   await page.getByLabel("Customer name", { exact: true }).fill(name);
   await page.getByLabel("Phone", { exact: true }).fill("+12025550100");
@@ -406,7 +406,7 @@ test("older customer history cannot cross into another profile after navigation"
     }
   });
   await page.goto("/staff");
-  await page.getByRole("button", { name: "Customers", exact: true }).click();
+  await page.getByRole("link", { name: "Customers", exact: true }).click();
   await page.getByRole("button", { name: "History A", exact: true }).click();
   await requestedOpen;
   await expect(

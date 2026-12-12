@@ -129,8 +129,8 @@ test("store receipt settings save, preserve history and print localized multi-pa
   const initial = await settings(context.request);
   const p = await fixture(context.request);
   try {
-    await page.goto("/staff#orders");
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.goto("/staff/orders");
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("button", { name: "Store & receipts", exact: true })
@@ -187,7 +187,7 @@ test("store receipt settings save, preserve history and print localized multi-pa
         page.getByLabel("Legal business name", { exact: true }),
       ).toBeDisabled();
       await expect(
-        page.getByRole("button", { name: "Orders", exact: true }),
+        page.getByRole("link", { name: "Orders", exact: true }),
       ).toBeDisabled();
       await expect(
         page.getByRole("button", { name: "Reset changes", exact: true }),
@@ -428,8 +428,8 @@ test("receipt setting conflicts reconcile newer values while retaining the draft
   await login(context.request);
   const initial = await settings(context.request);
   try {
-    await page.goto("/staff#orders");
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.goto("/staff/orders");
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("button", { name: "Store & receipts", exact: true })

@@ -34,7 +34,7 @@ async function open(page: Page, section = "storefront") {
       },
     }),
   );
-  await page.goto("/staff#settings/" + section);
+  await page.goto("/staff/settings#settings/" + section);
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
@@ -115,7 +115,7 @@ test("settings preserve drafts across sections and guard leaving, with no automa
   await expect(page.getByLabel("Sync shop contacts with Ghost")).toBeChecked();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name: "Orders", exact: true })
+    .getByRole("link", { name: "Orders", exact: true })
     .click();
   await page
     .getByRole("alertdialog")
@@ -124,9 +124,10 @@ test("settings preserve drafts across sections and guard leaving, with no automa
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/\/staff\/settings#settings\/newsletters$/);
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name: "Orders", exact: true })
+    .getByRole("link", { name: "Orders", exact: true })
     .click();
   await page
     .getByRole("alertdialog")
@@ -135,7 +136,7 @@ test("settings preserve drafts across sections and guard leaving, with no automa
   await expect(
     page.getByRole("heading", { name: "Orders", exact: true }),
   ).toBeVisible();
-  expect(new URL(page.url()).hash).toBe("");
+  await expect(page).toHaveURL(/\/staff\/orders$/);
   expect(integrationWrites).toBe(1);
 });
 test("mobile section picker and direct links keep settings reachable at 390 and 320 pixels", async ({
@@ -143,6 +144,10 @@ test("mobile section picker and direct links keep settings reachable at 390 and 
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await open(page, "newsletters");
+  await expect(
+    page.getByRole("heading", { name: "Ghost newsletters", exact: true }),
+  ).toBeVisible();
+  await page.reload();
   await expect(
     page.getByRole("heading", { name: "Ghost newsletters", exact: true }),
   ).toBeVisible();
@@ -160,6 +165,28 @@ test("mobile section picker and direct links keep settings reachable at 390 and 
       ),
     ).toBe(true);
   }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/staff\/settings#settings\/pos$/);
+  await expect(page.getByLabel("Enable till management")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/staff\/settings#settings\/email$/);
+  await expect(
+    page.getByRole("radio", { name: "Amazon SES", exact: true }),
+  ).toBeVisible();
+  await page.goto("/staff#settings/email");
+  await expect(
+    page.getByRole("radio", { name: "Amazon SES", exact: true }),
+  ).toBeVisible();
+  await page.goto("/staff/settings");
+  await expect(
+    page.getByLabel("Low-stock threshold (available copies)"),
+  ).toBeVisible();
+  await select(page, "Email delivery");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/staff\/settings$/);
+  await expect(
+    page.getByLabel("Low-stock threshold (available copies)"),
+  ).toBeVisible();
 });
 test("refresh and sign-out confirm before replacing a draft or ending the session", async ({
   page,

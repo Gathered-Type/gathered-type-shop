@@ -80,8 +80,8 @@ test("staff mark a book as eBook-only; both shops offer PDF/audio and share the 
     ).products.find((b: any) => b.id === id);
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/staff#orders");
-    await page.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.goto("/staff/orders");
+    await page.getByRole("link", { name: "Catalog", exact: true }).click();
     await page.getByLabel("Search catalog").fill(sku);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = page.locator(".book-editor");

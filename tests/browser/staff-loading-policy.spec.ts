@@ -70,7 +70,7 @@ async function navigate(page: Page, name: string) {
     await menu.click();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("link", { name, exact: true })
     .click();
 }
 
@@ -785,7 +785,7 @@ test("Resellers home and account keep navigation and separate replace from focus
     (route) => route.fulfill({ json: { profiles: [] } }),
   );
   try {
-    await page.goto("/staff#resellers");
+    await page.goto("/staff/resellers");
     const shop = page.getByRole("link", { name: terms.nameEn, exact: true });
     await expect(shop).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search resellers" });

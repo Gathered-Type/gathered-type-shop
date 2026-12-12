@@ -2,11 +2,31 @@
 
 A self-hosted bookshop with a public catalog, checkout, staff workspace and browser-based point of sale. Includes print and digital editions, inventory, order fulfillment, receipts, and cash sales. A fresh installation starts with an empty catalog.
 
-## Set up with a coding agent
+## Launch Shop with your AI agent
 
-Paste this into a coding agent from a clone of this repository:
+Start with an empty catalog. You can add a book and try checkout without charging a customer. You’ll need a domain and an email provider. Live online payments require an ABA PayWay merchant account.
 
-> Read README.md and AGENTS.md, then install Gathered Type Shop in this checkout. Use the supplied Compose services for a fresh local PostgreSQL database and Mailpit. Copy .env.example to .env and generate local secrets and a bootstrap password. Run pnpm install --frozen-lockfile, pnpm release, pnpm seed, pnpm build, and pnpm start. Verify the shop opens in English with an empty catalog, check readiness and Staff sign-in, then give me the local URLs and the location of the bootstrap credentials. Use mock payments and keep sample content out of the installation.
+You own the hosting account and pay the provider directly. Copy this prompt into an AI coding agent that can run commands.
+
+```text
+Help me launch Shop from https://github.com/Gathered-Type/gathered-type-shop
+Read AGENTS.md and setup/README.md. Ask about my domain, budget and region.
+Compare my existing hosting, if any, with a low-cost server. Estimate the
+monthly bill including backups and email. Use Coolify or Docker in my account.
+Ask before spending money, changing DNS or making the site public.
+Keep secrets out of chat. Keep checkout private until I have approved payments
+and mail. Show me how to add a book.
+Check sign-in, storage and backups. Show me how to restart and update it.
+```
+
+**Prefer to do it yourself?** [Set up Coolify](setup/README.md#recommended-for-a-dashboard), [use Docker with automatic HTTPS](setup/README.md#alternative-for-one-vps-without-a-dashboard) or [try it locally](setup/README.md#optional-local-trial) before renting a server.
+
+<details>
+<summary>Instructions for AI agents</summary>
+
+Read [AGENTS.md](AGENTS.md) and the [setup guide](setup/README.md) first. Preserve existing installations. For a new server, prepare private settings with `node setup/host.mjs YOUR_HOSTNAME --json`. After the owner fills in missing values, add `--check` to validate them. For a local trial only, use `node setup.mjs check --json`, then `node setup.mjs start --json`. Verify a running trial with `node setup.mjs verify --json`. Keep credentials in private settings.
+
+</details>
 
 The [language guide](docs/languages.md) covers storefront, Staff and POS translations, edition titles and fallbacks.
 

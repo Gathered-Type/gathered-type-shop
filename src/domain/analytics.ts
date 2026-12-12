@@ -49,13 +49,16 @@ const day = z
       s >= "0001-01-01"
     );
   }, "Enter a valid date");
+const defaultHistory = brand.operations.includeAnalyticsHistory
+  ? "include"
+  : "current";
 export const analyticsFiltersSchema = z
   .object({
     from: day,
     to: day,
     locale: z.enum(["all", "en", "km"]).default("all"),
     channel: z.enum(["all", "web", "pos"]).default("all"),
-    history: z.enum(["current", "include"]).default("current"),
+    history: z.enum(["current", "include"]).default(defaultHistory),
     handover: z.enum(["all", ...handoverKinds]).default("all"),
   })
   .refine(
@@ -88,7 +91,7 @@ export function defaultAnalyticsFilters(now = new Date()): AnalyticsFilters {
     to,
     locale: "all",
     channel: "all",
-    history: "current",
+    history: defaultHistory,
     handover: "all",
   };
 }
@@ -195,6 +198,23 @@ export function monthlyTotals(
     ]),
   ) as Record<(typeof monthlyKeys)[number], number>;
 }
+export type AnalyticsBookActivity = {
+  records: number;
+  copies: number;
+  recordsWithUnknownCopies: number;
+  recordsWithUnknownValue: number;
+  values: { currency: "USD" | "KHR"; amount: number }[];
+};
+export type AnalyticsCopyMonth = Pick<
+  AnalyticsMonth,
+  "month" | "from" | "to"
+> & {
+  paidCopies: number;
+  historicalCopies: number;
+  bookShareCopies: number;
+  unknownHistoricalCopies: boolean;
+  unknownBookShareCopies: boolean;
+};
 export type AnalyticsReport = {
   filters: AnalyticsFilters;
   comparison: { from: string; to: string };
@@ -218,11 +238,20 @@ export type AnalyticsReport = {
   channels: { name: string; count: number; net: number }[];
   languages: { name: string; count: number; net: number }[];
   funnel: { name: string; count: number }[];
+  historicalSales: AnalyticsBookActivity;
+  bookShare: AnalyticsBookActivity;
+  copyMonths: AnalyticsCopyMonth[];
   products: {
-    id: string;
-    sku: string;
-    title: string;
+    rowKey: string;
+    id: string | null;
+    sku: string | null;
+    title: string | null;
     units: number;
+    paidCopies: number;
+    historicalCopies: number;
+    bookShareCopies: number;
+    unknownHistoricalCopies: boolean;
+    unknownBookShareCopies: boolean;
     sales: number;
     returned: number;
     views: number;

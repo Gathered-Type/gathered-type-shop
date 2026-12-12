@@ -259,7 +259,7 @@ it("reconciles exact paid/refund totals, profiles, history, POS and installation
   await order({ at: "2026-01-03T05:00:00Z", payment: "unpaid" });
   await order({ at: "2026-01-03T05:00:00Z", excluded: true });
   await order({ at: "2026-01-03T05:00:00Z", legacy: true });
-  const filters = { from: "2026-01-02", to: "2026-01-03" };
+  const filters = { from: "2026-01-02", to: "2026-01-03", history: "current" };
   const r = await analytics.analyticsReport(a, filters);
   expect(r.current).toMatchObject({
     paidOrders: 3,
@@ -343,7 +343,7 @@ it("groups exact book-only sales by installation calendar month without duplicat
   await order({ at: "2032-02-10T00:00:00Z", legacy: true });
   await order({ at: "2032-02-10T00:00:00Z", excluded: true });
   await order({ at: "2032-04-01T00:00:00Z", channel: "pos", locale: "km" });
-  const filters = { from: "2032-01-31", to: "2032-04-03" };
+  const filters = { from: "2032-01-31", to: "2032-04-03", history: "current" };
   const r = await analytics.analyticsReport(reader, filters);
   expect(r.monthly.map((r) => r.month)).toEqual([
     "2032-01-01",
@@ -413,6 +413,207 @@ it("groups exact book-only sales by installation calendar month without duplicat
     refunded: delivery.total,
     net: 0,
   });
+});
+
+it("reports paid title copies and Book Share by month without duplicating native or unverified activity", async () => {
+  const day = "2044-06-01";
+  const filters = { from: "2044-05-31", to: day };
+  const nativeOrder = await order({
+    at: fixtureTime(day),
+    payment: "partially-refunded",
+    refund: 100,
+    returned: { [p.id]: 1 },
+  });
+  await pool.query(
+    "INSERT INTO shop.legacy(site,type,legacy_id,target,hash,batch) VALUES('fixture','order','existing-order',$1,'fixture','fixture')",
+    [nativeOrder],
+  );
+  await order({
+    at: fixtureTime(day),
+    quote: quoteCart(
+      [product({ price: 0 })],
+      [{ productId: p.id, quantity: 2 }],
+      "en",
+      "pickup",
+    ),
+  });
+  await order({ at: fixtureTime(day), payment: "unpaid" });
+  await order({ at: fixtureTime("2044-06-02") });
+  for (const [regular, copies, reversed] of [
+    [500, 2, false],
+    [null, 1, false],
+    [900, 99, true],
+  ] as const) {
+    const id = randomUUID();
+    await pool.query(
+      `INSERT INTO shop.book_shares(id,request_hash,given_on,recipient,actor,reversed_at,reversed_by,reversal_reason)
+       VALUES($1,'fixture',$2,'Private synthetic recipient','fixture',
+         CASE WHEN $3 THEN now() END,CASE WHEN $3 THEN 'fixture' END,CASE WHEN $3 THEN 'fixture' END)`,
+      [id, day, reversed],
+    );
+    await pool.query(
+      "INSERT INTO shop.book_share_lines(share_id,product_id,sku,title,quantity,regular_unit) VALUES($1,$2,$3,$4,$5,$6)",
+      [id, p.id, p.sku, p.title, copies, regular],
+    );
+  }
+  for (const row of [
+    {
+      id: "paid-khr",
+      kind: "paid",
+      released: true,
+      copies: 4,
+      amount: 15000,
+      currency: "KHR",
+      knownScope: true,
+    },
+    {
+      id: "paid-usd",
+      kind: "paid",
+      released: true,
+      copies: 1,
+      amount: 650,
+      currency: "USD",
+    },
+    {
+      id: "quantity-unknown",
+      kind: "paid",
+      released: true,
+      copies: null,
+      amount: null,
+    },
+    {
+      id: "existing-order",
+      kind: "paid",
+      released: true,
+      copies: 99,
+      amount: null,
+    },
+    {
+      id: "awaiting-review",
+      kind: "paid",
+      released: false,
+      copies: 99,
+      amount: null,
+    },
+    {
+      id: "historical-share",
+      kind: "bookshare",
+      released: true,
+      copies: 5,
+      amount: null,
+    },
+  ]) {
+    const {
+      rows: [saved],
+    } = await pool.query(
+      `INSERT INTO shop.historical_sales(source,source_id,occurred_on,kind,evidence_ref,facts_hash,
+        disposition,released,reconciliation_ref,reconciliation_key,amount_minor,currency,locale,channel,handover)
+       VALUES('fixture',$1,$2,$3,'Private synthetic evidence','fixture',
+         CASE WHEN $4 THEN 'missing' ELSE 'pending' END,$4,
+         CASE WHEN $4 THEN 'Private synthetic review' END,CASE WHEN $4 THEN $1 END,$5,$6,$7,$8,$9)
+       RETURNING id`,
+      [
+        row.id,
+        day,
+        row.kind,
+        row.released,
+        row.amount,
+        row.currency ?? null,
+        row.knownScope ? "en" : null,
+        row.knownScope ? "web" : null,
+        row.knownScope ? "pickup" : null,
+      ],
+    );
+    await pool.query(
+      "INSERT INTO shop.historical_sale_lines(sale_id,source_line_id,evidence_ref,product_id,title,copies) VALUES($1,'fixture','Private synthetic evidence',$2,'Fixture book',$3)",
+      [saved.id, p.id, row.copies],
+    );
+  }
+
+  const current = await analytics.analyticsReport(reader, {
+    ...filters,
+    history: "current",
+  });
+  const report = await analytics.analyticsReport(reader, {
+    ...filters,
+    history: "include",
+  });
+  expect(report.current).toEqual(current.current);
+  expect(report.monthly).toEqual(current.monthly);
+  expect(report.current).toMatchObject({
+    units: 3,
+    paidOrders: 2,
+    refunded: 100,
+  });
+  expect(current.products[0]).toMatchObject({
+    paidCopies: 1,
+    historicalCopies: 0,
+    bookShareCopies: 3,
+  });
+  expect(report.products).toMatchObject([
+    {
+      id: p.id,
+      paidCopies: 6,
+      historicalCopies: 5,
+      bookShareCopies: 8,
+      unknownHistoricalCopies: true,
+      returned: 1,
+      sales: 350,
+    },
+  ]);
+  expect(report.historicalSales).toEqual({
+    records: 3,
+    copies: 5,
+    recordsWithUnknownCopies: 1,
+    recordsWithUnknownValue: 1,
+    values: [
+      { currency: "KHR", amount: 15000 },
+      { currency: "USD", amount: 650 },
+    ],
+  });
+  expect(report.bookShare).toEqual({
+    records: 3,
+    copies: 8,
+    recordsWithUnknownCopies: 0,
+    recordsWithUnknownValue: 2,
+    values: [{ currency: "USD", amount: 1000 }],
+  });
+  expect(report.copyMonths).toMatchObject([
+    {
+      month: "2044-05-01",
+      from: "2044-05-31",
+      to: "2044-05-31",
+      paidCopies: 0,
+      bookShareCopies: 0,
+    },
+    {
+      month: "2044-06-01",
+      from: day,
+      to: day,
+      paidCopies: 6,
+      bookShareCopies: 8,
+      unknownHistoricalCopies: true,
+    },
+  ]);
+  expect(JSON.stringify(report)).not.toContain("Private synthetic");
+
+  const scoped = await analytics.analyticsReport(reader, {
+    ...filters,
+    history: "include",
+    channel: "web",
+    locale: "en",
+    handover: "pickup",
+  });
+  expect(scoped.products).toMatchObject([
+    {
+      id: p.id,
+      paidCopies: 5,
+      historicalCopies: 4,
+      bookShareCopies: 0,
+      unknownHistoricalCopies: false,
+    },
+  ]);
+  expect(scoped.bookShare.records).toBe(0);
 });
 it("reports book sales including tax and net tax whether tax was in the price, added on top or not charged", async () => {
   // The same $11.00 book, delivered, sold under each tax setting.
@@ -505,7 +706,7 @@ it("separates delivery, pickup, POS and unrecorded methods and keeps every filte
     quote: delivery,
     payment: "unpaid",
   });
-  const filters = { from: "2033-01-30", to: "2033-03-01" };
+  const filters = { from: "2033-01-30", to: "2033-03-01", history: "current" };
   const all = await analytics.analyticsReport(reader, filters);
   expect(all.handover).toMatchObject([
     { kind: "delivery", orders: 1, units: 2, bookSales: 700, shipping: 0 },

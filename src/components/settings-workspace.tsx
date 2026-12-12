@@ -4,6 +4,8 @@ import { Button } from "./ui/button";
 import { SelectField } from "./ui/select-field";
 import { ChevronDown } from "lucide-react";
 import { StaffManualRefresh } from "./staff-read";
+import { staffSectionFromLocation } from "@/domain/staff-navigation";
+import { writeStaffHistory } from "@/lib/staff-history";
 
 export function SettingsSummary({ children }: { children: ReactNode }) {
   return (
@@ -48,11 +50,14 @@ export function SettingsWorkspace({
   const heading = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const read = () => {
-      const id = window.location.hash.replace("#settings/", "");
-      if (sections.some((s) => s.id === id)) {
-        setActive(id);
-        setVisited((old) => new Set([...old, id]));
-      }
+      const { pathname, hash } = window.location;
+      if (staffSectionFromLocation(pathname, hash) !== "Settings") return;
+      const id = hash.startsWith("#settings/")
+        ? hash.slice("#settings/".length)
+        : "storefront";
+      const next = sections.some((s) => s.id === id) ? id : "storefront";
+      setActive(next);
+      setVisited((old) => (old.has(next) ? old : new Set([...old, next])));
     };
     read();
     window.addEventListener("popstate", read);
@@ -63,10 +68,10 @@ export function SettingsWorkspace({
     };
   }, []);
   function select(id: string) {
-    if (busy) return;
+    if (busy || id === active) return;
     setActive(id);
     setVisited((old) => new Set([...old, id]));
-    window.history.pushState(null, "", "#settings/" + id);
+    writeStaffHistory("#settings/" + id);
     requestAnimationFrame(() =>
       heading.current?.focus({ preventScroll: true }),
     );

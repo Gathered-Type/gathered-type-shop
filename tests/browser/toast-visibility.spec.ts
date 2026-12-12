@@ -137,7 +137,7 @@ for (const width of [1440, 390, 320])
         await menu.click();
       await page
         .getByRole("navigation", { name: "Workspace sections" })
-        .getByRole("button", { name, exact: true })
+        .getByRole("link", { name, exact: true })
         .click();
     }
     try {

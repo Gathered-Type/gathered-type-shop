@@ -62,7 +62,7 @@ export function resellerErrorStatus(error: unknown) {
 }
 
 export function resellerHref(path = "") {
-  return `/staff#resellers${path ? `/${path}` : ""}`;
+  return `/staff/resellers${path ? `#resellers/${path}` : ""}`;
 }
 
 export function uploadResellerDocument(

@@ -1,5 +1,7 @@
 # Gathered Type Shop
 
+For a fresh installation read [setup/README.md](setup/README.md) first. For self-hosting, price the full plan in the owner’s region and prepare private settings with `node setup/host.mjs`. Use `node setup.mjs` only for a local trial. Obtain approval before charges, DNS changes or public access. Verify sign-in, persistence and restore before handoff. Keep secrets out of chat, logs and Git.
+
 Use the local setup in README.md. Start with a disposable PostgreSQL database and Mailpit. Use mock payments for local verification. Keep secrets, uploads, local database state and generated build output out of version control.
 
 - `src/app` contains storefront, staff and API routes. Business rules are in `src/domain` and server operations in `src/server`.

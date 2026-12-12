@@ -47,7 +47,7 @@ async function login(page: Page) {
   ).toBeVisible();
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
 }
 function panel(page: Page, n: number) {
   return page.locator(".book-editor-section").nth(n);

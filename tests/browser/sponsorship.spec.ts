@@ -385,7 +385,7 @@ test("sponsorship waits for staff review, sends a real local email and requires 
   await login(context.request);
   const staff = await context.newPage();
   await staff.goto("/staff");
-  await staff.getByRole("button", { name: "Sponsorship", exact: true }).click();
+  await staff.getByRole("link", { name: "Sponsorship", exact: true }).click();
   await staff
     .locator(".guided-order-card")
     .filter({ hasText: pending.reference })
@@ -513,7 +513,7 @@ test("a declined sponsorship sends the regular-price offer and the customer can 
   await login(context.request);
   const staff = await context.newPage();
   await staff.goto("/staff");
-  await staff.getByRole("button", { name: "Sponsorship", exact: true }).click();
+  await staff.getByRole("link", { name: "Sponsorship", exact: true }).click();
   await staff
     .locator(".guided-order-card")
     .filter({ hasText: order.reference })
@@ -904,7 +904,7 @@ test("staff add private request notes without sending a decision and safely retr
     const { order, token } = await created.json();
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(`/staff#sponsorship/${order.reference}`);
+    await page.goto(`/staff/sponsorship#sponsorship/${order.reference}`);
     await page
       .getByText("Private staff notes", { exact: true })
       .first()
@@ -1064,11 +1064,11 @@ test("managers edit every bilingual sponsorship email stage, preview safely and 
   try {
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/staff#settings/sponsorship-emails");
+    await page.goto("/staff/settings#settings/sponsorship-emails");
     await expect(
       page.getByRole("heading", { name: "Sponsorship emails", exact: true }),
     ).toBeVisible();
-    await other.goto("/staff#settings/sponsorship-emails");
+    await other.goto("/staff/settings#settings/sponsorship-emails");
     await expect(
       other.getByLabel("Email heading", { exact: true }),
     ).toHaveValue(original.templates.requested.en.heading);
@@ -1275,7 +1275,7 @@ test("staff see recipient, custom outgoing email and truthful status while defau
     });
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(`/staff#sponsorship/${order.reference}`);
+    await page.goto(`/staff/sponsorship#sponsorship/${order.reference}`);
     await page
       .getByRole("button", { name: "Offer a different amount", exact: true })
       .click();
@@ -1473,11 +1473,8 @@ testWithDeliveryTax("evaluation leads with request evidence and separates a 25-c
     const deliveryLabel = formatMoney(deliveryTotal);
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/staff#Sponsorship");
+    await page.goto("/staff/sponsorship");
     // Use the same queue card as the screenshot, then its focused review.
-    await page
-      .getByRole("button", { name: "Sponsorship", exact: true })
-      .click();
     const card = page
       .locator(".guided-order-card")
       .filter({ hasText: order.reference });
@@ -1681,7 +1678,7 @@ test("compact review keeps multiple requests, long Khmer titles and regular-pric
     const { order } = await created.json();
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(`/staff#sponsorship/${order.reference}`);
+    await page.goto(`/staff/sponsorship#sponsorship/${order.reference}`);
     const lines = page.locator(".request-line");
     await expect(lines).toHaveCount(2);
     await expect(
@@ -1782,7 +1779,7 @@ testWithDeliveryTax("staff can evaluate the requested discount and offer a perce
     const { order, token } = await created.json();
     await login(context.request);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(`/staff#sponsorship/${order.reference}`);
+    await page.goto(`/staff/sponsorship#sponsorship/${order.reference}`);
     const requestedDiscount = page
       .locator(".sponsorship-line-prices > div")
       .filter({ hasText: "Discount" });
@@ -1925,7 +1922,7 @@ test("five-copy requests show real quantities and unavailable stock cannot be su
     await login(context.request);
     await page.goto("/staff");
     await page
-      .getByRole("button", { name: "Sponsorship", exact: true })
+      .getByRole("link", { name: "Sponsorship", exact: true })
       .click();
     const card = page
       .locator(".guided-order-card")
@@ -1950,7 +1947,7 @@ test("five-copy requests show real quantities and unavailable stock cannot be su
     await page.goto("/staff");
     await page.reload();
     await page
-      .getByRole("button", { name: "Sponsorship", exact: true })
+      .getByRole("link", { name: "Sponsorship", exact: true })
       .click();
     await page
       .getByLabel("Find a customer", { exact: true })
@@ -2005,7 +2002,7 @@ test("five-copy requests show real quantities and unavailable stock cannot be su
     await page.goto("/staff");
     await page.reload();
     await page
-      .getByRole("button", { name: "Sponsorship", exact: true })
+      .getByRole("link", { name: "Sponsorship", exact: true })
       .click();
     await expect(card).toBeVisible();
     await expect(card.locator(".stock-flag-out")).toHaveCount(0);

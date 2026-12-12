@@ -205,7 +205,7 @@ test("web invoices become cash or verified office ABA receipts, alongside synchr
       tillManagementEnabled: false,
       reason: "Test office collection without a managed till",
     });
-    await page.goto("/staff#orders");
+    await page.goto("/staff/orders");
     const dialog = page.getByRole("dialog");
     const workflow = dialog.getByRole("region", { name: "Next order action" });
     const open = async (reference: string) => {

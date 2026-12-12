@@ -58,7 +58,7 @@ test("staff can enable donation checkout and reprint an offline donation after s
     await page.goto(`/en/product/${id}`);
     await expect(page.getByRole("button", { name: "Buy now", exact: true })).toBeVisible();
 
-    await settings.goto("/staff#settings/storefront");
+    await settings.goto("/staff/settings#settings/storefront");
     const toggle = settings.getByRole("switch", { name: "Donation mode" });
     await expect(toggle).toBeVisible();
     await toggle.focus();

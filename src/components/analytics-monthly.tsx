@@ -186,8 +186,8 @@ export function MonthlySales({
         <div>
           <h3 id="analytics-monthly-title">Sales by month</h3>
           <p>
-            Books sold and their sales value. Delivery is excluded from book
-            sales.
+            Copy counts and sales from shop orders, including free confirmed
+            orders. Delivery is excluded from book sales.
           </p>
         </div>
         <div className="analytics-actions">

@@ -38,11 +38,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  canAccessStaffSection,
+  staffSectionFromLocation,
+  staffSectionHref,
+  type StaffSection,
+} from "@/domain/staff-navigation";
 import { lazyStaffSection } from "./lazy-staff-section";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -50,6 +57,12 @@ import {
 import { SPONSORSHIP_EMAIL_DEFAULTS_CHANGED } from "@/domain/sponsorship-emails";
 import { api } from "./shop";
 import { SIGN_IN_REQUIRED, requestBlob } from "@/lib/shop-api";
+import {
+  observeStaffHistory,
+  restoreStaffHistory,
+  staffHistoryIsRestoring,
+  writeStaffHistory,
+} from "@/lib/staff-history";
 import { formatMoney, parseMoney } from "@/domain/money";
 import type { Order, Product } from "@/domain/types";
 import { titleOf } from "@/domain/types";
@@ -82,7 +95,11 @@ import {
   OrderQueueSearch,
   OrderQueueSkeleton,
 } from "./order-queue";
-import { taskLabels, type StaffTaskQueue } from "@/domain/staff-dashboard";
+import {
+  staffTaskQueues,
+  taskLabels,
+  type StaffTaskQueue,
+} from "@/domain/staff-dashboard";
 import {
   FulfillmentUndoDialog,
   OrderCancellation,
@@ -149,7 +166,7 @@ const SalesReport = lazyStaffSection(
   () => import("./sales-report"),
   <SalesReportSkeleton />,
 );
-const labels = [
+const labels: StaffSection[] = [
   "Dashboard",
   "Analytics",
   "Orders",
@@ -167,7 +184,7 @@ const labels = [
   "Staff",
   "Settings",
 ];
-const navigationGroups = [
+const navigationGroups: { label: string; sections: StaffSection[] }[] = [
   {
     label: "Daily work",
     sections: [
@@ -243,40 +260,12 @@ const recordKindLabels: Record<string, string> = {
 };
 const recordKindLabel = (kind: string) =>
   recordKindLabels[kind] || kind.replaceAll("-", " ");
-export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
+export function Staff() {
   const { t } = useStaffLanguage();
   const router = useRouter();
+  const pathname = usePathname();
+  const initialSection = staffSectionFromLocation(pathname, "");
   const confirmation = useStaffConfirmationDialog();
-  useEffect(() => {
-    if (window.location.hash.startsWith("#settings/")) setTab("Settings");
-    if (window.location.hash === "#support-reports") setTab("Support reports");
-    if (window.location.hash === "#orders") setTab("Orders");
-    if (window.location.hash === "#reconciliation") setTab("Reconciliation");
-    const match = /^#(orders|sponsorship)\/(.+)$/.exec(window.location.hash);
-    if (match) {
-      try {
-        const reference = decodeURIComponent(match[2]);
-        setEmailTarget({ sponsorship: match[1] === "sponsorship", reference });
-        setOrderSearch(reference);
-        setFrom("");
-        setTo("");
-        setScopeFilter("all");
-        setTab(match[1] === "sponsorship" ? "Sponsorship" : "Orders");
-      } catch {
-        /* A malformed link leaves ordinary workspace navigation available. */
-      }
-    }
-  }, []);
-  useEffect(() => {
-    const read = () => {
-      if (/^#resellers(?:\/|$)/.test(window.location.hash)) setTab("Resellers");
-      else
-        setTab((current) => (current === "Resellers" ? initialTab : current));
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [initialTab]);
   const [emailTarget, setEmailTarget] = useState<{
     sponsorship: boolean;
     reference: string;
@@ -286,7 +275,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
   const [initialDates] = useState(() => defaultAnalyticsFilters());
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [tab, setTab] = useState(initialTab),
+    [requestedTab, setTab] = useState<StaffSection | "Tasks">(initialSection),
     [orderSearch, setOrderSearch] = useState(""),
     [catalogSearch, setCatalogSearch] = useState(""),
     [order, setOrder] = useState<Order | null>(null),
@@ -300,7 +289,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
   const [fulfillmentFilter, setFulfillmentFilter] = useState("all");
   const [methodFilter, setMethodFilter] = useState("all");
   const [scopeFilter, setScopeFilter] = useState(
-    initialTab === "Reports" ? "all" : "current",
+    initialSection === "Reports" ? "all" : "current",
   );
   const [taskQueue, setTaskQueue] = useState<StaffTaskQueue | null>(null);
   const [guidedOrder, setGuidedOrder] = useState<Order | null>(null);
@@ -361,7 +350,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
   const [workingOrderId, setWorkingOrderId] = useState<string | null>(null);
   const filters = new URLSearchParams();
   for (const [key, value] of Object.entries({
-    queue: tab === "Tasks" ? taskQueue || "" : "",
+    queue: requestedTab === "Tasks" ? taskQueue || "" : "",
     q: orderSearch,
     from,
     to,
@@ -409,12 +398,22 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
   const [customerDirty, setCustomerDirty] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const activeSection =
-    tab === "Tasks"
-      ? "Dashboard"
-      : tab === "Catalog" && product && isNewBook
-        ? "Add Book"
-        : tab;
+  const canAccess = (section: StaffSection) =>
+    data &&
+    canAccessStaffSection(
+      section,
+      data.actor.role,
+      data.policy?.tillManagementEnabled === true,
+    );
+  const activeSection = requestedTab === "Tasks" ? "Dashboard" : requestedTab;
+  const sectionRestricted = Boolean(
+    data && activeSection !== "Analytics" && !canAccess(activeSection),
+  );
+  const tab = sectionRestricted
+    ? "Restricted"
+    : requestedTab === "Add Book"
+      ? "Catalog"
+      : requestedTab;
   const catalogView = tab === "Catalog";
   const visibleOperationStatus =
     catalogView && !product && catalogStatus ? catalogStatus : operationStatus;
@@ -624,7 +623,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
     setScopeFilter(tab === "Orders" ? "current" : "all");
     setOrderOffset(0);
   }
-  function openNewBook(mode: "wizard" | "regular") {
+  function createBookDraft(mode: "wizard" | "regular") {
     setBookDirty(false);
     setEntryMode(mode);
     setIsNewBook(true);
@@ -643,6 +642,13 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
     catalogSearchInput.current?.focus();
   }
   function openTask(queue: StaffTaskQueue) {
+    if (readTask() !== queue) {
+      writeStaffHistory(`/staff?task=${queue}`);
+    }
+    committedRoute.current = { pathname: "/staff", hash: "", task: queue };
+    showTask(queue);
+  }
+  function showTask(queue: StaffTaskQueue) {
     clearOrderFilters();
     setScopeFilter("all");
     setTaskQueue(queue);
@@ -650,15 +656,163 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
     setTab("Tasks");
     setOperationStatus("");
   }
-  function openHomeSection(section: string) {
+  function openHomeSection(section: StaffSection) {
+    navigateSection(section);
     setGuidedShare(section === "Book Share");
-    setReviewOrder(null);
     if (section === "Catalog") {
       setCatalogSearch("");
       setStockFilter("low");
     }
-    setTab(section);
   }
+
+  function applySection(section: StaffSection) {
+    setTab(section);
+    setGuidedOrder(null);
+    setTaskQueue(null);
+    setGuidedShare(false);
+    setReviewOrder(null);
+    setEmailTarget(null);
+    if (section === "Orders" || section === "Reports") {
+      setScopeFilter(section === "Orders" ? "current" : "all");
+      setOrderOffset(0);
+    }
+    setOrder(null);
+    setCatalogStatus("");
+    setProduct(null);
+    setStockProduct(null);
+    setBookDirty(false);
+    setCustomerDirty(false);
+    setSettingsDirty(false);
+    setMenuOpen(false);
+  }
+
+  function readTask() {
+    const value = new URLSearchParams(window.location.search).get("task");
+    return staffTaskQueues.find((queue) => queue === value);
+  }
+  const committedRoute = useRef<{
+    pathname: string;
+    hash: string;
+    task?: StaffTaskQueue;
+  }>({ pathname: "", hash: "" });
+  const unsaved =
+    tab === "Customers" && customerDirty
+      ? "customer details"
+      : tab === "Catalog" && product && bookDirty
+        ? "book details"
+        : tab === "Settings" && settingsDirty
+          ? "settings"
+          : null;
+  const applyLocation = useEffectEvent(() => {
+    if (staffHistoryIsRestoring()) return;
+    const { pathname, hash } = window.location;
+    const section = staffSectionFromLocation(pathname, hash);
+    const task = section === "Dashboard" ? readTask() : undefined;
+    const previous = committedRoute.current;
+    if (
+      previous.pathname === pathname &&
+      previous.hash === hash &&
+      previous.task === task
+    ) {
+      observeStaffHistory();
+      return;
+    }
+    const previousSection = staffSectionFromLocation(
+      previous.pathname,
+      previous.hash,
+    );
+    if (
+      previous.pathname &&
+      section !== previousSection &&
+      (settingsBusy ||
+        (unsaved &&
+          !window.confirm(
+            `Discard unsaved ${unsaved} and leave this section?`,
+          )))
+    ) {
+      restoreStaffHistory();
+      return;
+    }
+    observeStaffHistory();
+    committedRoute.current = { pathname, hash, task };
+    if (task) {
+      applySection("Dashboard");
+      showTask(task);
+      return;
+    }
+    const isOrderSection = section === "Orders" || section === "Sponsorship";
+    const orderLink = /^#(orders|sponsorship)\/(.+)$/;
+    // Local anchors and nested settings/reseller history keep their parent mounted.
+    if (
+      previous.pathname &&
+      !previous.task &&
+      section === previousSection &&
+      (!isOrderSection ||
+        (!orderLink.test(hash) && !orderLink.test(previous.hash)))
+    )
+      return;
+    if (orderLink.test(previous.hash)) clearOrderFilters();
+    catalogEditorTrigger.current = null;
+    applySection(section);
+
+    const match = orderLink.exec(hash);
+    if (!isOrderSection || !match) return;
+    try {
+      const reference = decodeURIComponent(match[2]);
+      setEmailTarget({ sponsorship: match[1] === "sponsorship", reference });
+      clearOrderFilters();
+      setScopeFilter("all");
+      setOrderSearch(reference);
+    } catch {
+      /* A malformed reference leaves the ordinary section available. */
+    }
+  });
+  useEffect(() => {
+    const read = () => applyLocation();
+    read();
+    window.addEventListener("popstate", read);
+    window.addEventListener("hashchange", read);
+    return () => {
+      window.removeEventListener("popstate", read);
+      window.removeEventListener("hashchange", read);
+    };
+  }, []);
+
+  function navigateSection(
+    section: StaffSection,
+    options?: { replace?: boolean },
+  ) {
+    const href = staffSectionHref(section);
+    if (
+      window.location.pathname !== href ||
+      window.location.hash ||
+      (section === "Dashboard" && readTask())
+    ) {
+      writeStaffHistory(href, options?.replace ? "replace" : "push");
+    }
+    if (/^#(orders|sponsorship)\//.test(committedRoute.current.hash)) {
+      clearOrderFilters();
+    }
+    committedRoute.current = { pathname: href, hash: "" };
+    applySection(section);
+  }
+
+  function openNewBook(mode: "wizard" | "regular") {
+    navigateSection("Add Book");
+    createBookDraft(mode);
+  }
+
+  function closeBook() {
+    if (isNewBook) navigateSection("Catalog", { replace: true });
+    else setProduct(null);
+  }
+
+  const mayAddBook = Boolean(canAccess("Add Book"));
+  useEffect(() => {
+    if (requestedTab !== "Add Book" || !mayAddBook || product) return;
+    createBookDraft("wizard");
+  }, [requestedTab, mayAddBook, product]);
+
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     if (document.activeElement === document.body)
@@ -976,13 +1130,18 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
         ["pending", "offered", "expired"].includes(target.sponsorship?.status)
       ) {
         setReviewOrder(target);
-        setTab("Sponsorship");
       } else {
+        // Closed sponsorships are available through ordinary order details.
+        if (emailTarget.sponsorship) {
+          const pathname = staffSectionHref("Orders");
+          const hash = `#orders/${encodeURIComponent(emailTarget.reference)}`;
+          writeStaffHistory(pathname + hash, "replace");
+          committedRoute.current = { pathname, hash };
+          setTab("Orders");
+        }
         setOrder(target);
-        setTab("Orders");
       }
     } else {
-      setTab("Orders");
       setError(
         "This order is unavailable or your staff account does not have permission to view it.",
       );
@@ -1157,36 +1316,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
           aria-label={t("Workspace sections")}
         >
           {navigationGroups.map((group) => {
-            const visible = group.sections
-              .filter(
-                (t) =>
-                  t !== "Cash sessions" ||
-                  data.policy?.tillManagementEnabled === true,
-              )
-              .filter(
-                (t) =>
-                  !["Settings", "Pages", "Add Book"].includes(t) || manager,
-              )
-              .filter((t) => t !== "Staff" || data.actor.role === "admin")
-              .filter(
-                (l) =>
-                  manager ||
-                  [
-                    "Dashboard",
-                    "Orders",
-                    "Catalog",
-                    "Book Share",
-                    "Resellers",
-                  ].includes(l) ||
-                  (reporting &&
-                    [
-                      "Analytics",
-                      "Reports",
-                      "Support reports",
-                      "Audit",
-                    ].includes(l)) ||
-                  (l === "Customers" && data.actor.role === "fulfillment"),
-              );
+            const visible = group.sections.filter(canAccess);
             return visible.length ? (
               <section
                 className="workspace-nav-group"
@@ -1203,87 +1333,53 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                         ? "selected justify-start text-left"
                         : "justify-start text-left"
                     }
-                    aria-pressed={section === activeSection}
-                    disabled={settingsBusy}
-                    onClick={async () => {
-                      if (section === activeSection && tab !== "Tasks") {
+                    asChild
+                  >
+                    <a
+                      href={staffSectionHref(section)}
+                      aria-current={
+                        section === activeSection ? "page" : undefined
+                      }
+                      aria-disabled={settingsBusy || undefined}
+                      onClick={async (event) => {
+                        if (
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.altKey ||
+                          event.shiftKey
+                        )
+                          return;
+                        event.preventDefault();
+                        if (settingsBusy) return;
+                        if (section !== activeSection || tab === "Tasks") {
+                          if (
+                            unsaved &&
+                            !(await confirmation.confirm({
+                              title: "Discard unsaved changes?",
+                              description: `Your unsaved ${unsaved} will be lost when you switch to ${navigationLabel[section] || section}.`,
+                              action: "Discard and switch",
+                              destructive: true,
+                            }))
+                          )
+                            return;
+                          catalogEditorTrigger.current = null;
+                          navigateSection(section);
+                        }
                         setMenuOpen(false);
                         requestAnimationFrame(() =>
                           workspaceHeading.current?.focus({
                             preventScroll: true,
                           }),
                         );
-                        return;
-                      }
-                      const unsaved =
-                        tab === "Customers" && customerDirty
-                          ? "customer details"
-                          : tab === "Catalog" && product && bookDirty
-                            ? "book details"
-                            : tab === "Settings" && settingsDirty
-                              ? "settings"
-                              : null;
-                      if (
-                        unsaved &&
-                        !(await confirmation.confirm({
-                          title: "Discard unsaved changes?",
-                          description: `Your unsaved ${unsaved} will be lost when you switch to ${navigationLabel[section] || section}.`,
-                          action: "Discard and switch",
-                          destructive: true,
-                        }))
-                      )
-                        return;
-                      setSettingsDirty(false);
-                      if (
-                        (section !== "Settings" &&
-                          (window.location.hash.startsWith("#settings/") ||
-                            window.location.hash === "#orders" ||
-                            /^#(orders|sponsorship)\//.test(
-                              window.location.hash,
-                            ))) ||
-                        (section !== "Resellers" &&
-                          /^#resellers(?:\/|$)/.test(window.location.hash))
-                      ) {
-                        window.history.replaceState(
-                          null,
-                          "",
-                          window.location.pathname + window.location.search,
-                        );
-                      }
-                      if (
-                        section === "Resellers" &&
-                        !/^#resellers(?:\/|$)/.test(window.location.hash)
-                      )
-                        window.history.pushState(null, "", "#resellers");
-                      setTab(section === "Add Book" ? "Catalog" : section);
-                      setGuidedOrder(null);
-                      setTaskQueue(null);
-                      setGuidedShare(false);
-                      setReviewOrder(null);
-                      if (section === "Orders" || section === "Reports") {
-                        setScopeFilter(section === "Orders" ? "current" : "all");
-                        setOrderOffset(0);
-                      }
-                      setOrder(null);
-                      catalogEditorTrigger.current = null;
-                      setCatalogStatus("");
-                      setProduct(null);
-                      if (section === "Add Book") openNewBook("wizard");
-                      setStockProduct(null);
-                      setCustomerDirty(false);
-                      setMenuOpen(false);
-                      requestAnimationFrame(() =>
-                        workspaceHeading.current?.focus({
-                          preventScroll: true,
-                        }),
-                      );
-                    }}
-                  >
-                    {(() => {
-                      const Icon = sectionIcons[labels.indexOf(section)];
-                      return <Icon size={19} />;
-                    })()}
-                    <span>{t(navigationLabel[section] || section)}</span>
+                      }}
+                    >
+                      {(() => {
+                        const Icon = sectionIcons[labels.indexOf(section)];
+                        return <Icon size={19} />;
+                      })()}
+                      <span>{t(navigationLabel[section] || section)}</span>
+                    </a>
                   </Button>
                 ))}
               </section>
@@ -1560,6 +1656,12 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
             onReopen={(d) => op("reopen-unpaid", d)}
           />
         ) : null}
+        {sectionRestricted ? (
+          <EmptyState
+            title="This section needs a different staff role"
+            description="Ask an administrator for the appropriate staff access."
+          />
+        ) : null}
         {tab === "Dashboard" ? (
           <StaffDashboard
             role={data.actor.role}
@@ -1605,7 +1707,6 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
             onTask={openTask}
             onSection={openHomeSection}
             onNewBook={() => {
-              setTab("Catalog");
               openNewBook("wizard");
             }}
           />
@@ -1704,7 +1805,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                 readError={workspace.error}
                 onRetry={workspace.reload}
                 onOffset={setOrderOffset}
-                onBack={() => setTab("Dashboard")}
+                onBack={() => navigateSection("Dashboard")}
                 onOpen={setGuidedOrder}
               />
             )}
@@ -1742,7 +1843,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
           <BookShare
             key={data.actor.id}
             guided={guidedShare}
-            onBack={() => setTab("Dashboard")}
+            onBack={() => navigateSection("Dashboard")}
             actor={data.actor}
             products={data.products}
             khmerSearchEnabled={
@@ -2000,7 +2101,9 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
               variant="ghost"
               disabled={busy}
               onClick={() =>
-                reviewOrder ? setReviewOrder(null) : setTab("Dashboard")
+                reviewOrder
+                  ? setReviewOrder(null)
+                  : navigateSection("Dashboard")
               }
             >
               <ArrowLeft size={16} />
@@ -2247,8 +2350,8 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                                 o.sponsorship.status,
                               )
                             ) {
+                              navigateSection("Sponsorship");
                               setReviewOrder(o);
-                              setTab("Sponsorship");
                             } else setOrder(o);
                           }}
                         >
@@ -2298,7 +2401,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
               storefrontLocales={data.storefrontBookLocales ?? []}
               mockupTemplates={data.mockupTemplates ?? []}
               initialMode={entryMode}
-              close={() => setProduct(null)}
+              close={closeBook}
               onDirtyChange={setBookDirty}
               save={async (p, initialStock, stockReason) => {
                 await api("operations", {
@@ -2311,7 +2414,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                   },
                 });
                 void reload();
-                setProduct(null);
+                closeBook();
                 setCatalogStatus(
                   p.active
                     ? isNewBook
@@ -2414,7 +2517,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                       variant="ghost"
                       size="sm"
                       className="px-2 text-[13px] text-foreground underline underline-offset-4"
-                      onClick={() => setTab("Settings")}
+                      onClick={() => navigateSection("Settings")}
                     >
                       Change threshold
                     </Button>
@@ -2919,8 +3022,8 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
               className="w-full"
               onClick={() => {
                 clearOrderFilters();
+                navigateSection("Orders");
                 setScopeFilter("exceptions");
-                setTab("Orders");
               }}
             >
               Review order exceptions ({data.orderQueues?.exceptions ?? 0})
@@ -3329,8 +3432,7 @@ export function Staff({ initialTab = "Dashboard" }: { initialTab?: string }) {
                           type="button"
                           className="secondary"
                           onClick={() => {
-                            setOrder(null);
-                            setTab("Sponsorship");
+                            navigateSection("Sponsorship");
                           }}
                         >
                           Open sponsorship reviews

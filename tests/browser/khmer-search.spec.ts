@@ -95,7 +95,7 @@ test("Khmer module switches across both shops, staff and durable offline POS", a
     await page.goto("/staff");
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Catalog", exact: true })
+      .getByRole("link", { name: "Catalog", exact: true })
       .click();
     await expect(
       page.getByRole("region", { name: "Catalog table", exact: true }),
@@ -107,7 +107,7 @@ test("Khmer module switches across both shops, staff and durable offline POS", a
     await expect(page.locator(".staff")).toContainText(book.sku);
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     const finder = page.getByLabel("Find or scan a book", { exact: true });
     await expect(finder).toBeEditable();
@@ -136,7 +136,7 @@ test("Khmer module switches across both shops, staff and durable offline POS", a
 
     await page
       .locator(".workspace-nav")
-      .getByRole("button", { name: "Settings", exact: true })
+      .getByRole("link", { name: "Settings", exact: true })
       .click();
     await page
       .getByRole("navigation", { name: "Settings sections" })

@@ -36,7 +36,10 @@ async function login(r: APIRequestContext) {
     (
       await r.post("/api/users/login", {
         headers,
-        data: { email: env.BOOTSTRAP_EMAIL, password: env.BOOTSTRAP_PASSWORD },
+        data: {
+          email: process.env.BOOTSTRAP_EMAIL || env.BOOTSTRAP_EMAIL,
+          password: process.env.BOOTSTRAP_PASSWORD || env.BOOTSTRAP_PASSWORD,
+        },
       })
     ).ok(),
   ).toBe(true);
@@ -284,6 +287,23 @@ function sample(base: AnalyticsReport): AnalyticsReport {
     series,
     comparisonSeries: old,
     monthly,
+    bookShare: {
+      records: 1,
+      copies: 11,
+      recordsWithUnknownCopies: 0,
+      recordsWithUnknownValue: 0,
+      values: [{ currency: "USD", amount: 1200 }],
+    },
+    copyMonths: monthly.map(({ month, from, to, units }, index) => ({
+      month,
+      from,
+      to,
+      paidCopies: units,
+      historicalCopies: 0,
+      bookShareCopies: index === 0 ? 11 : 0,
+      unknownHistoricalCopies: false,
+      unknownBookShareCopies: false,
+    })),
     ...handoverFixture(monthly),
     comparison: { from: old[0].day, to: old.at(-1)!.day },
     sources: [
@@ -332,10 +352,16 @@ function sample(base: AnalyticsReport): AnalyticsReport {
     ],
     products: [
       {
+        rowKey: "product:sample",
         id: "sample",
         sku: "SAMPLE-BOOK",
         title: "Sample Guide to Painted Marbles · សៀវភៅគំរូអំពីថ្មពណ៌",
         units: 77,
+        paidCopies: 77,
+        historicalCopies: 0,
+        bookShareCopies: 11,
+        unknownHistoricalCopies: false,
+        unknownBookShareCopies: false,
         sales: 26950,
         returned: 2,
         views: 420,
@@ -561,6 +587,21 @@ test("staff analytics charts, exact data, filters, export and errors work on des
         ...d.filters,
         ...Object.fromEntries(new URL(r.request().url()).searchParams),
       };
+      if (d.filters.locale === "km") {
+        const includesHistory = d.filters.history === "include";
+        d.bookShare = {
+          records: includesHistory ? 1 : 0,
+          copies: 0,
+          recordsWithUnknownCopies: includesHistory ? 1 : 0,
+          recordsWithUnknownValue: includesHistory ? 1 : 0,
+          values: [],
+        };
+        d.copyMonths = d.copyMonths.map((month, index) => ({
+          ...month,
+          bookShareCopies: 0,
+          unknownBookShareCopies: includesHistory && index === 0,
+        }));
+      }
       if (tinyAxis) {
         d.series = d.series.map((row, i) => ({
           ...row,
@@ -600,6 +641,36 @@ test("staff analytics charts, exact data, filters, export and errors work on des
   await expect(
     page.getByText("Net sales over time", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Copies by title table" })
+      .getByRole("row")
+      .nth(1),
+  ).toContainText("SAMPLE-BOOK");
+  await expect(
+    page
+      .getByRole("region", {
+        name: "Paid and Book Share copies by month table",
+      })
+      .getByRole("cell", { name: "11", exact: true }),
+  ).toBeVisible();
+  const bookShare = page.getByRole("region", {
+    name: "Book Share",
+    exact: true,
+  });
+  await expect(
+    bookShare.getByText(/11 recorded copies distributed/),
+  ).toBeVisible();
+  await expect(
+    bookShare.getByText(/Recorded distribution value \$12\.00/),
+  ).toBeVisible();
+  const bookShareChart = bookShare.getByTestId("book-share-monthly-chart");
+  await expect(bookShareChart).toBeVisible();
+  const bookSharePlot = bookShareChart.locator("svg[tabindex]");
+  await bookSharePlot.focus();
+  await expect(bookShareChart.getByText("11 recorded copies")).toBeVisible();
+  await bookShare.getByRole("link", { name: "View monthly copy data" }).click();
+  await expect(page).toHaveURL(/#analytics-monthly-copy-data$/);
   await page.evaluate(() => {
     const badge = document.createElement("p");
     badge.textContent =
@@ -640,7 +711,28 @@ test("staff analytics charts, exact data, filters, export and errors work on des
     .getByRole("combobox", { name: "Analytics language", exact: true })
     .click();
   await page.getByRole("option", { name: "Khmer", exact: true }).click();
-  await expect(page).toHaveURL(/\/staff\/analytics/);
+  await expect(page).toHaveURL(/\/staff\/analytics\?[^#]*locale=km/);
+  await page.reload();
+  await expect(page.locator(".analytics-loaded-scope")).toContainText("Khmer");
+  if (fixture.filters.history === "include") {
+    await expect(
+      bookShare.getByText("Missing quantities in 1 distribution."),
+    ).toBeVisible();
+    await expect(
+      bookShareChart.locator(".analytics-book-share-incomplete"),
+    ).toHaveCount(1);
+    await bookSharePlot.focus();
+    await expect(bookShareChart.getByText("Copy count unknown")).toBeVisible();
+    if (fixture.copyMonths.length > 1) {
+      await bookSharePlot.press("ArrowRight");
+      await expect(bookShareChart.getByText("0 recorded copies")).toBeVisible();
+    }
+  } else {
+    await expect(
+      bookShare.getByText("Shop Book Share is outside the selected filters."),
+    ).toBeVisible();
+    await expect(bookShareChart).toHaveCount(0);
+  }
   await page.getByText("Explore the daily data", { exact: true }).click();
   await expect(
     page.getByRole("region", {
@@ -684,7 +776,9 @@ test("staff analytics charts, exact data, filters, export and errors work on des
     page.getByRole("button", { name: "Retry analytics", exact: true }),
   ).toHaveCount(0);
   await expect(page.locator(".analytics-loaded-scope")).toHaveText(
-    "Khmer · In-store POS · Current shop",
+    defaultAnalyticsFilters().history === "include"
+      ? "Khmer · In-store POS · Including imported history"
+      : "Khmer · In-store POS · Current shop",
   );
   await expect(
     page.getByRole("button", { name: "Export analytics", exact: true }),

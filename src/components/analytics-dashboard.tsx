@@ -9,9 +9,10 @@ import { AnalyticsMetrics, AnalyticsSkeleton } from "./analytics-loading";
 import { StatusMessage } from "./ui/status-message";
 import { Form } from "@/components/ui/form";
 import { FormLabel } from "@/components/ui/form-label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, RefreshCw, ShieldCheck, ArrowRight } from "lucide-react";
 import { api, requestBlob } from "@/lib/shop-api";
+import { writeStaffHistory } from "@/lib/staff-history";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { SelectField } from "./ui/select-field";
@@ -29,6 +30,7 @@ import {
   handoverNames,
   type AnalyticsFilters,
   type AnalyticsReport,
+  type AnalyticsBookActivity,
 } from "@/domain/analytics";
 import {
   BuyersChart,
@@ -37,8 +39,9 @@ import {
   shortDay,
   type ChartMetric,
 } from "./analytics-charts";
-import { MonthlySales } from "./analytics-monthly";
+import { MonthlySales, monthLabel } from "./analytics-monthly";
 import { HandoverAnalytics } from "./analytics-handover";
+import { BookShareAnalytics } from "./analytics-book-share";
 import "./analytics.css";
 const number = (n: number) => n.toLocaleString("en-US");
 function downloadFile(blob: Blob, filename: string) {
@@ -48,6 +51,68 @@ function downloadFile(blob: Blob, filename: string) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+function recordedCopies(copies: number, incomplete: boolean) {
+  return incomplete
+    ? copies
+      ? `${number(copies)}+`
+      : "Unknown"
+    : number(copies);
+}
+
+function BookActivitySummary({
+  activity,
+  name,
+  valueLabel,
+}: {
+  activity: AnalyticsBookActivity;
+  name: string;
+  valueLabel: string;
+}) {
+  const {
+    copies,
+    records,
+    recordsWithUnknownCopies,
+    recordsWithUnknownValue,
+    values,
+  } = activity;
+  return (
+    <p>
+      <strong>{name}</strong>
+      {" · "}
+      {recordedCopies(copies, recordsWithUnknownCopies > 0)} copies ·{" "}
+      {number(records)} {records === 1 ? "record" : "records"}
+      {records > 0 && (
+        <>
+          {" · "}
+          {valueLabel}{" "}
+          {values.length
+            ? values
+                .map(({ amount, currency }) => formatMoney(amount, currency))
+                .join(" · ")
+            : "unknown"}
+        </>
+      )}
+      {recordsWithUnknownCopies > 0 && (
+        <> · {number(recordsWithUnknownCopies)} with incomplete copy counts</>
+      )}
+      {recordsWithUnknownValue > 0 && (
+        <> · {number(recordsWithUnknownValue)} with incomplete values</>
+      )}
+    </p>
+  );
+}
+
+function filtersFromUrl(): AnalyticsFilters {
+  const defaults = defaultAnalyticsFilters();
+  if (typeof window === "undefined") return defaults;
+  const params = new URLSearchParams(window.location.search);
+  const result = analyticsFiltersSchema.safeParse({
+    ...defaults,
+    ...Object.fromEntries(params),
+  });
+  return result.success ? result.data : defaults;
+}
+
 export default function AnalyticsDashboard({
   manager,
   refreshToken,
@@ -55,9 +120,7 @@ export default function AnalyticsDashboard({
   manager: boolean;
   refreshToken: unknown;
 }) {
-  const [filters, setFilters] = useState<AnalyticsFilters>(() =>
-      defaultAnalyticsFilters(),
-    ),
+  const [filters, setFilters] = useState(filtersFromUrl),
     [draft, setDraft] = useState(filters);
   const [error, setError] = useState(""),
     [metric, setMetric] = useState<ChartMetric>("net"),
@@ -66,6 +129,16 @@ export default function AnalyticsDashboard({
       text: string;
       tone: "error" | "success";
     } | null>(null);
+  useEffect(() => {
+    const restoreFilters = () => {
+      const restored = filtersFromUrl();
+      setFilters(restored);
+      setDraft(restored);
+      setError("");
+    };
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
+  }, []);
   const query = new URLSearchParams(filters).toString();
   const read = useStaffRead<AnalyticsReport>(
     query,
@@ -80,9 +153,21 @@ export default function AnalyticsDashboard({
       { key: "title", label: "Title", value: (p) => p.title },
       {
         key: "units",
-        label: "Units sold",
+        label: "Paid copies",
         type: "number",
-        value: (p) => p.units,
+        value: (p) => p.paidCopies,
+      },
+      {
+        key: "history",
+        label: "Additional historical copies",
+        type: "number",
+        value: (p) => p.historicalCopies,
+      },
+      {
+        key: "bookShare",
+        label: "Book Share copies",
+        type: "number",
+        value: (p) => p.bookShareCopies,
       },
       { key: "sales", label: "Sales", type: "number", value: (p) => p.sales },
       { key: "views", label: "Views", type: "number", value: (p) => p.views },
@@ -161,6 +246,11 @@ export default function AnalyticsDashboard({
       return;
     }
     setError("");
+    const url = new URL(window.location.href);
+    for (const [name, value] of Object.entries(result.data)) {
+      url.searchParams.set(name, value);
+    }
+    writeStaffHistory(url.toString(), "replace");
     setDraft(result.data);
     setFilters(result.data);
   }
@@ -394,6 +484,11 @@ export default function AnalyticsDashboard({
                 net sales before tax
               </span>
             </div>
+            <BookShareAnalytics
+              activity={report.bookShare}
+              months={report.copyMonths}
+              filters={report.filters}
+            />
             <MonthlySales
               rows={report.monthly}
               exportDisabled={false}
@@ -579,25 +674,38 @@ export default function AnalyticsDashboard({
             <section className="analytics-panel analytics-books">
               <div className="analytics-panel-head">
                 <div>
-                  <h3>Books that move the shop forward</h3>
+                  <h3>Copies by title</h3>
                   <p>
-                    Top ten by paid units. Book sales include line discounts and
-                    tax (in the price or added on top), before order-level
-                    refunds.
+                    Paid copies count positive-value book lines and eligible
+                    historical sales. Recorded returns appear separately.
+                    Shop-order book sales reflect discounts and tax before
+                    order-level refunds.
                   </p>
                 </div>
               </div>
-
+              {report.filters.history === "include" && (
+                <BookActivitySummary
+                  activity={report.historicalSales}
+                  name="Additional historical sales"
+                  valueLabel="Recorded amount"
+                />
+              )}
               <TableRegion
-                label="Analytics best-selling books"
+                label="Copies by title"
                 empty={!report.products.length}
               >
                 <table>
                   <thead>
                     <tr>
                       {productSort.header("title", "Book")}
-                      {productSort.header("units", "Units sold")}
-                      {productSort.header("sales", "Book sales")}
+                      {productSort.header("units", "Paid copies")}
+                      {report.filters.history === "include" &&
+                        productSort.header(
+                          "history",
+                          "Additional historical copies",
+                        )}
+                      {productSort.header("bookShare", "Book Share copies")}
+                      {productSort.header("sales", "Shop-order book sales")}
                       {productSort.header("views", "Product views")}
                       {productSort.header("downloads", "Download clicks")}
                       {productSort.header("returned", "Returned")}
@@ -606,12 +714,31 @@ export default function AnalyticsDashboard({
                   <tbody>
                     {report.products.length ? (
                       productSort.rows.map((p) => (
-                        <tr key={p.id}>
+                        <tr key={p.rowKey}>
                           <td>
-                            <strong>{p.title}</strong>
-                            <small>{p.sku}</small>
+                            <strong>{p.title || "Title not recorded"}</strong>
+                            {p.sku && <small>{p.sku}</small>}
                           </td>
-                          <td>{number(p.units)}</td>
+                          <td>
+                            {recordedCopies(
+                              p.paidCopies,
+                              p.unknownHistoricalCopies,
+                            )}
+                          </td>
+                          {report.filters.history === "include" && (
+                            <td>
+                              {recordedCopies(
+                                p.historicalCopies,
+                                p.unknownHistoricalCopies,
+                              )}
+                            </td>
+                          )}
+                          <td>
+                            {recordedCopies(
+                              p.bookShareCopies,
+                              p.unknownBookShareCopies,
+                            )}
+                          </td>
                           <td>{formatMoney(p.sales)}</td>
                           <td>{number(p.views)}</td>
                           <td>{number(p.downloads)}</td>
@@ -620,14 +747,71 @@ export default function AnalyticsDashboard({
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={6}>
+                        <td
+                          colSpan={report.filters.history === "include" ? 8 : 7}
+                        >
                           <EmptyState
-                            title="Your first paid books will appear here"
-                            description="Unpaid orders and held POS carts do not count as sales."
+                            title="No title activity in this range"
+                            description="Choose another date range or adjust the filters."
                           />
                         </td>
                       </tr>
                     )}
+                  </tbody>
+                </table>
+              </TableRegion>
+            </section>
+            <section
+              id="analytics-monthly-copy-data"
+              className="analytics-panel analytics-books"
+              tabIndex={-1}
+            >
+              <div className="analytics-panel-head">
+                <h3>Paid and Book Share copies by month</h3>
+              </div>
+              <TableRegion label="Paid and Book Share copies by month">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      <th scope="col">Paid copies</th>
+                      {report.filters.history === "include" && (
+                        <th scope="col">Additional historical copies</th>
+                      )}
+                      <th scope="col">Book Share copies</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.copyMonths.map((month) => (
+                      <tr key={month.month}>
+                        <td>
+                          <strong>{monthLabel(month.month)}</strong>
+                          <small>
+                            {shortDay(month.from)} – {shortDay(month.to)}
+                          </small>
+                        </td>
+                        <td>
+                          {recordedCopies(
+                            month.paidCopies,
+                            month.unknownHistoricalCopies,
+                          )}
+                        </td>
+                        {report.filters.history === "include" && (
+                          <td>
+                            {recordedCopies(
+                              month.historicalCopies,
+                              month.unknownHistoricalCopies,
+                            )}
+                          </td>
+                        )}
+                        <td>
+                          {recordedCopies(
+                            month.bookShareCopies,
+                            month.unknownBookShareCopies,
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </TableRegion>
@@ -787,10 +971,16 @@ export default function AnalyticsDashboard({
                   as paid orders. Financial records remain available when visit
                   collection is paused. First-time buyers are profiles whose
                   first recorded paid order falls in the selected period;
-                  returning buyers have an earlier paid order. Imported history
-                  is excluded unless selected and remains provisional until
-                  reconciliation. Charts support keyboard arrow navigation;
-                  exact values are available in the daily table and CSV.
+                  returning buyers have an earlier paid order. Verified
+                  historical records outside the order ledger contribute to
+                  copies by title and month and to the historical and Book Share
+                  summaries. Specific language, channel and handover filters
+                  require those details in the historical record. Book Share
+                  value uses saved prices at distribution. A plus sign indicates
+                  a known copy subtotal with additional unrecorded quantities.
+                  Charts support keyboard arrow
+                  navigation; exact values are available in the daily table and
+                  CSV.
                 </p>
                 <p>
                   Gross paid sales {formatMoney(report.current.gross)} · Refunds{" "}

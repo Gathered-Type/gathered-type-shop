@@ -96,7 +96,7 @@ async function navigate(page: Page, name: string) {
     await menu.click();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("link", { name, exact: true })
     .click();
 }
 async function choose(page: Page, list: string, option: string) {

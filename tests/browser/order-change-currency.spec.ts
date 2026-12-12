@@ -61,7 +61,7 @@ for (const surface of ["Staff guided orders", "Staff order details", "POS Orders
       }
 
       if (surface === "Staff order details") {
-        await page.goto("/staff#orders");
+        await page.goto("/staff/orders");
         await page.getByLabel("Search orders").fill(order.reference);
         await page.getByRole("button", { name: order.reference, exact: true }).click();
       } else {

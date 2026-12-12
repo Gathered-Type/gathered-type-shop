@@ -36,17 +36,17 @@ test("staff navigation groups tasks and keeps account actions separate and keybo
       nav(page).getByRole("region", { name: group, exact: true }),
     ).toBeVisible();
   await expect(
-    nav(page).getByRole("button", { name: "Stock", exact: true }),
+    nav(page).getByRole("link", { name: "Stock", exact: true }),
   ).toHaveCount(0);
   await expect(
-    nav(page).getByRole("button", { name: /^Sync & exceptions/ }),
+    nav(page).getByRole("link", { name: /^Sync & exceptions/ }),
   ).toHaveCount(0);
   const daily = nav(page).getByRole("region", {
     name: "Daily work",
     exact: true,
   });
   await expect(
-    daily.getByRole("button").filter({ hasNotText: /^Cash sessions$/ }),
+    daily.getByRole("link").filter({ hasNotText: /^Cash sessions$/ }),
   ).toHaveText([
     "Dashboard",
     "Orders",
@@ -58,10 +58,10 @@ test("staff navigation groups tasks and keeps account actions separate and keybo
   await expect(
     nav(page)
       .getByRole("region", { name: "Books", exact: true })
-      .getByRole("button"),
+      .getByRole("link"),
   ).toHaveText(["Catalog", "Add Book"]);
   await expect(
-    nav(page).getByRole("button", { name: "Change password" }),
+    nav(page).getByRole("link", { name: "Change password" }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Change password" }),
@@ -105,9 +105,7 @@ test("staff navigation groups tasks and keeps account actions separate and keybo
       level: 1,
     }),
   ).toBeVisible();
-  await nav(page)
-    .getByRole("button", { name: "Dashboard", exact: true })
-    .click();
+  await nav(page).getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(dashboard(page)).toBeVisible();
   for (const [button, heading] of [
     ["Sales reports", "Sales reports"],
@@ -116,7 +114,7 @@ test("staff navigation groups tasks and keeps account actions separate and keybo
     ["Dashboard", "Dashboard"],
   ]) {
     await nav(page)
-      .getByRole("button", { name: new RegExp(`^${button}`) })
+      .getByRole("link", { name: new RegExp(`^${button}`) })
       .click();
     await expect(
       page.getByRole("heading", { name: heading, exact: true, level: 1 }),
@@ -141,14 +139,14 @@ test("mobile menu closes with Escape or selection and password dialog returns fo
     const menu = page.getByRole("button", { name: "Menu", exact: true });
     await menu.click();
     await nav(page)
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .focus();
     await page.keyboard.press("Escape");
     await expect(menu).toBeFocused();
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await menu.click();
     await nav(page)
-      .getByRole("button", { name: "Book Share", exact: true })
+      .getByRole("link", { name: "Book Share", exact: true })
       .click();
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await expect(
@@ -181,7 +179,7 @@ test("mobile menu closes with Escape or selection and password dialog returns fo
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await menu.click();
     await nav(page)
-      .getByRole("button", { name: "Dashboard", exact: true })
+      .getByRole("link", { name: "Dashboard", exact: true })
       .click();
     expect(
       await page.evaluate(
@@ -220,14 +218,14 @@ test("navigation and daily actions retain role-specific visibility", async ({
     await page.goto("/staff");
     await expect(dashboard(page)).toBeVisible();
     await expect(
-      nav(page).getByRole("button", { name: "Staff", exact: true }),
+      nav(page).getByRole("link", { name: "Staff", exact: true }),
     ).toHaveCount(0);
     for (const name of ["Settings", "Pages", "Sponsorship", "Add Book"])
       await expect(
-        nav(page).getByRole("button", { name, exact: true }),
+        nav(page).getByRole("link", { name, exact: true }),
       ).toHaveCount(role === "manager" ? 1 : 0);
     await expect(
-      nav(page).getByRole("button", { name: "Sales reports", exact: true }),
+      nav(page).getByRole("link", { name: "Sales reports", exact: true }),
     ).toHaveCount(["reader", "manager"].includes(role) ? 1 : 0);
     await expect(page.getByRole("link", { name: /Sell books/ })).toHaveCount(
       role === "reader" ? 0 : 1,
@@ -310,7 +308,7 @@ test("dashboard opens low stock in Catalog and only shows sync review when neede
     page.getByText("Synthetic failed job", { exact: true }),
   ).toBeVisible();
   await expect(
-    nav(page).getByRole("button", { name: /^Sync & exceptions/ }),
+    nav(page).getByRole("link", { name: /^Sync & exceptions/ }),
   ).toHaveCount(0);
 });
 
@@ -328,7 +326,7 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
       (await menu.getAttribute("aria-expanded")) !== "true"
     )
       await menu.click();
-    await nav(page).getByRole("button", { name, exact: true }).click();
+    await nav(page).getByRole("link", { name, exact: true }).click();
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -343,7 +341,7 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
       editor.getByRole("navigation", { name: "Book setup steps" }),
     ).toBeVisible();
     await expect(
-      page.locator('.workspace-nav button[aria-pressed="true"]'),
+      page.locator('.workspace-nav a[aria-current="page"]'),
     ).toHaveText(["Add Book"]);
     await editor.getByRole("radio", { name: /^English/ }).check();
     await editor.getByRole("button", { name: "Continue", exact: true }).click();
@@ -365,7 +363,7 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
     await cancel.press("Escape");
     await expect(prompt).toHaveCount(0);
     await expect(
-      nav(page).getByRole("button", { name: "Catalog", exact: true }),
+      nav(page).getByRole("link", { name: "Catalog", exact: true }),
     ).toBeFocused();
     await expect(isbn).toHaveValue("BETA-UNSAVED-MENU");
     await chooseSection("Catalog");
@@ -375,7 +373,7 @@ test("Add Book opens guided entry and preserves a draft until navigation is conf
     await expect(editor).toHaveCount(0);
     await expect(page.getByLabel("Search catalog")).toBeVisible();
     await expect(
-      page.locator('.workspace-nav button[aria-pressed="true"]'),
+      page.locator('.workspace-nav a[aria-current="page"]'),
     ).toHaveText(["Catalog"]);
   }
 });
@@ -418,7 +416,7 @@ test("Cash sessions is offered only when till management is enabled and the role
       await expect(dashboard(page)).toBeVisible();
       const menu = page.getByRole("button", { name: "Menu", exact: true });
       if (await menu.isVisible()) await menu.click();
-      const item = nav(page).getByRole("button", {
+      const item = nav(page).getByRole("link", {
         name: "Cash sessions",
         exact: true,
       });
@@ -435,4 +433,98 @@ test("Cash sessions is offered only when till management is enabled and the role
       }
     }
   }
+});
+
+function heading(page: Page) {
+  return page.locator(".workspace-head h1");
+}
+
+test("staff links set the section URL and restore it on reload and traversal", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!);
+  await page.goto("/staff");
+  await expect(heading(page)).toHaveText("Dashboard");
+  const catalog = nav(page).getByRole("link", {
+    name: "Catalog",
+    exact: true,
+  });
+  const analytics = nav(page).getByRole("link", {
+    name: "Analytics",
+    exact: true,
+  });
+  await expect(analytics).toHaveAttribute("href", "/staff/analytics");
+  await analytics.click();
+  await expect(page).toHaveURL(/\/staff\/analytics$/);
+  await expect(heading(page)).toBeFocused();
+  await expect(analytics).toHaveAttribute("aria-current", "page");
+  await catalog.click();
+  await expect(page).toHaveURL(/\/staff\/catalog$/);
+  await expect(catalog).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(heading(page)).toHaveText("Catalog");
+  await page.goBack();
+  await expect(heading(page)).toHaveText("Analytics");
+  await expect(analytics).toHaveAttribute("aria-current", "page");
+  await page.goForward();
+  await expect(heading(page)).toHaveText("Catalog");
+});
+
+test("direct Add Book survives sign-in and preserves edits when section navigation is canceled", async ({
+  page,
+}) => {
+  await page.goto("/staff/add-book");
+  await page.getByLabel("Email", { exact: true }).fill(env.BOOTSTRAP_EMAIL);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill(env.BOOTSTRAP_PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/staff\/add-book$/);
+  await expect(heading(page)).toHaveText("Add Book");
+  await expect(page.locator(".book-editor")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".book-editor")).toBeVisible();
+  await nav(page).getByRole("link", { name: "Catalog", exact: true }).click();
+  await nav(page).getByRole("link", { name: "Add Book", exact: true }).click();
+  const editor = page.locator(".book-editor");
+  await editor.getByRole("radio", { name: /^English English books/ }).check();
+  await editor.getByRole("button", { name: "Continue", exact: true }).click();
+  const title = editor
+    .getByRole("textbox", { name: "Title", exact: true })
+    .first();
+  await title.fill("A synthetic book draft");
+  const canceledBack = page.waitForEvent("dialog").then(async (prompt) => {
+    expect(prompt.type()).toBe("confirm");
+    expect(prompt.message()).toContain("unsaved book details");
+    await prompt.dismiss();
+  });
+  await page.evaluate(() => window.history.back());
+  await canceledBack;
+  await expect(page).toHaveURL(/\/staff\/add-book$/);
+  await expect(title).toHaveValue("A synthetic book draft");
+  await nav(page).getByRole("link", { name: "Catalog", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Discard unsaved changes?",
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(title).toHaveValue("A synthetic book draft");
+  await expect(page).toHaveURL(/\/staff\/add-book$/);
+});
+
+test("legacy section links and saved dashboard task URLs still open their view", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!);
+  await page.goto("/staff#support-reports");
+  await expect(heading(page)).toHaveText("Support reports");
+  await page.goto("/staff?task=process");
+  await expect(heading(page)).toHaveText("Process existing orders");
+  await nav(page).getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+  await expect(heading(page)).toHaveText("Dashboard");
+  await page.goBack();
+  await expect(heading(page)).toHaveText("Process existing orders");
 });

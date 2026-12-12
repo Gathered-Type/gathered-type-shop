@@ -65,7 +65,7 @@ test("the staff order dialog labels every customer detail, including email", asy
   });
   expect(placed.ok(), await placed.text()).toBe(true);
   const { order } = await placed.json();
-  await page.goto(`/staff#orders/${order.reference}`);
+  await page.goto(`/staff/orders#orders/${order.reference}`);
   const details = page.getByRole("dialog").locator(".order-customer-details");
   await expect(details).toBeVisible();
   for (const [label, value] of [

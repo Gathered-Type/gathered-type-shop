@@ -33,7 +33,7 @@ async function login(page: Page) {
 async function newBook(page: Page) {
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await page.getByRole("button", { name: "New book", exact: true }).click();
   const editor = page.locator(".book-editor");
   await editor.getByRole("radio", { name: /^English English books/ }).check();
@@ -156,7 +156,7 @@ test("the receipt logo can be dropped and replaced", async ({ page }) => {
   await login(page);
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name: "Store & receipts", exact: true })
@@ -192,7 +192,7 @@ test("staff add an eBook, an audiobook and a sample by name, and eBook-only book
   await login(page);
   if (await page.getByRole("button", { name: "Menu", exact: true }).isVisible())
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await page.getByRole("button", { name: "New book", exact: true }).click();
   const editor = page.locator(".book-editor");
   await editor

@@ -134,7 +134,7 @@ test("office-hour edits survive a stale save and merge with a newer shop phone",
     ).ok(),
   ).toBe(true);
   await page.setViewportSize({ width: 390, height: 1000 });
-  await page.goto("/staff#settings/receipts");
+  await page.goto("/staff/settings#settings/receipts");
   const editor = page.locator(".receipt-settings-form");
   await expect(editor.getByLabel("Office hours (English)")).toHaveValue(
     hours.en,

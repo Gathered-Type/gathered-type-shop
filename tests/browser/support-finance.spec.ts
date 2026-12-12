@@ -73,7 +73,7 @@ test("finance report records recipients, survives a lost save acknowledgment, ex
     notes: "Finance browser fixture",
     items: [{ productId: id, quantity: 2 }],
   });
-  await page.goto("/staff#support-reports");
+  await page.goto("/staff/support-reports");
   await expect(
     page.getByRole("heading", { name: "Sponsorship & discounts", exact: true }),
   ).toBeVisible();
@@ -225,7 +225,7 @@ test("finance report records recipients, survives a lost save acknowledgment, ex
     });
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("button", { name: "Finance reports", exact: true })
     .click();

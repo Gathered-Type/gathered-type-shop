@@ -1,0 +1,68 @@
+# Docker Compose build pack. Route only the services listed in setup/README.md.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    expose: ["3210"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/media
+      - covers:/app/public/legacy-media
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://shop:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/shop
+      PAYMENT_PROVIDER: payway
+      PAYWAY_ENV: production
+      APP_URL: ${APP_URL:?Set APP_URL}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      JOB_TOKEN: ${JOB_TOKEN:?Set JOB_TOKEN}
+      BOOTSTRAP_EMAIL: ${BOOTSTRAP_EMAIL:-}
+      BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-}
+      SHOP_STOREFRONT_LOCALES: ${SHOP_STOREFRONT_LOCALES:-}
+      SHOP_STOREFRONT_DEFAULT: ${SHOP_STOREFRONT_DEFAULT:-}
+      PAYWAY_MERCHANT_ID: ${PAYWAY_MERCHANT_ID:-}
+      PAYWAY_API_KEY: ${PAYWAY_API_KEY:-}
+      SES_SMTP_HOST: ${SES_SMTP_HOST:-}
+      SES_SMTP_PORT: ${SES_SMTP_PORT:-}
+      SES_SMTP_USER: ${SES_SMTP_USER:-}
+      SES_SMTP_PASSWORD: ${SES_SMTP_PASSWORD:-}
+      SES_FROM: ${SES_FROM:-}
+      PURELYMAIL_SMTP_HOST: ${PURELYMAIL_SMTP_HOST:-}
+      PURELYMAIL_SMTP_PORT: ${PURELYMAIL_SMTP_PORT:-}
+      PURELYMAIL_SMTP_USER: ${PURELYMAIL_SMTP_USER:-}
+      PURELYMAIL_SMTP_PASSWORD: ${PURELYMAIL_SMTP_PASSWORD:-}
+      PURELYMAIL_FROM: ${PURELYMAIL_FROM:-}
+      STAFF_NOTIFICATION_EMAIL: ${STAFF_NOTIFICATION_EMAIL:-}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+  postgres:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shop", "-d", "shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  database:
+  uploads:
+  covers:

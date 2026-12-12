@@ -239,7 +239,7 @@ async function workspace(page: Page, section: string) {
     await menu.click();
   await page
     .getByRole("navigation", { name: "Workspace sections" })
-    .getByRole("button", { name: section, exact: true })
+    .getByRole("link", { name: section, exact: true })
     .click();
 }
 
@@ -386,7 +386,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-support-records",
-    path: "/staff#support-reports",
+    path: "/staff/support-reports",
     endpoint: "/shop-api/support-finance",
     label: "Loading support records…",
     loaded: ".support-totals",
@@ -447,7 +447,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-email-delivery",
-    path: "/staff#settings/email",
+    path: "/staff/settings#settings/email",
     endpoint: "/shop-api/email-delivery",
     label: "Loading email delivery settings…",
     loaded: ".email-summary",
@@ -456,7 +456,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-sponsorship-emails",
-    path: "/staff#settings/sponsorship-emails",
+    path: "/staff/settings#settings/sponsorship-emails",
     endpoint: "/shop-api/sponsorship/emails",
     label: "Loading email defaults…",
     loaded: ".sponsorship-email-selectors",
@@ -465,7 +465,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-ghost",
-    path: "/staff#settings/newsletters",
+    path: "/staff/settings#settings/newsletters",
     endpoint: "/shop-api/ghost",
     label: "Loading Ghost integration…",
     loaded: ".ghost-settings .settings-status",
@@ -475,7 +475,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-contests",
-    path: "/staff#settings/contests",
+    path: "/staff/settings#settings/contests",
     endpoint: "/shop-api/ghost",
     label: "Loading Ghost integration…",
     loaded: ".ghost-settings .settings-status",
@@ -484,7 +484,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-marketing",
-    path: "/staff#settings/advanced",
+    path: "/staff/settings#settings/advanced",
     endpoint: "/shop-api/marketing",
     open: (page) => page.getByText("Mautic (legacy)", { exact: true }).click(),
     label: "Loading marketing integration…",
@@ -494,7 +494,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-finance-settings",
-    path: "/staff#settings/finance",
+    path: "/staff/settings#settings/finance",
     endpoint: "/shop-api/support-finance/settings",
     label: "Loading finance settings…",
     loaded: ".settings-pane:not([hidden]) form",
@@ -503,7 +503,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "staff-reseller-settings",
-    path: "/staff#settings/resellers",
+    path: "/staff/settings#settings/resellers",
     endpoint: "/shop-api/resellers/settings",
     label: "Loading reseller settings…",
     loaded: ".settings-pane:not([hidden]) form",
@@ -512,7 +512,7 @@ const staffCases: DataCase[] = [
   },
   {
     name: "resellers",
-    path: "/staff#resellers",
+    path: "/staff/resellers",
     endpoint: "/shop-api/resellers",
     label: "Loading resellers…",
     loaded: ".resellers [aria-label='Consignment totals']",
@@ -638,7 +638,7 @@ const lazyCases = [
   ],
   [
     "lazy-email-settings",
-    "/staff#settings/email",
+    "/staff/settings#settings/email",
     "",
     "Loading email delivery settings…",
     "Loading Email delivery…",
@@ -646,7 +646,7 @@ const lazyCases = [
   ],
   [
     "lazy-sponsor-settings",
-    "/staff#settings/sponsorship-emails",
+    "/staff/settings#settings/sponsorship-emails",
     "",
     "Loading email defaults…",
     "Loading Sponsorship emails…",
@@ -654,7 +654,7 @@ const lazyCases = [
   ],
   [
     "lazy-ghost-settings",
-    "/staff#settings/newsletters",
+    "/staff/settings#settings/newsletters",
     "",
     "Loading Ghost integration…",
     "Loading Ghost newsletters & contests…",
@@ -662,7 +662,7 @@ const lazyCases = [
   ],
   [
     "lazy-marketing-settings",
-    "/staff#settings/advanced",
+    "/staff/settings#settings/advanced",
     "",
     "Loading marketing integration…",
     "Loading Mautic (legacy)…",
@@ -670,7 +670,7 @@ const lazyCases = [
   ],
   [
     "lazy-finance-settings",
-    "/staff#settings/finance",
+    "/staff/settings#settings/finance",
     "",
     "Loading finance settings…",
     "Loading Finance reports…",
@@ -678,7 +678,7 @@ const lazyCases = [
   ],
   [
     "lazy-reseller-settings",
-    "/staff#settings/resellers",
+    "/staff/settings#settings/resellers",
     "",
     "Saving reseller settings…",
     "Loading Resellers…",

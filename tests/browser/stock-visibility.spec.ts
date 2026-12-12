@@ -94,7 +94,7 @@ test("stock visibility, configurable inclusive alerts and Staff filters share av
       await menu.click();
     await page
       .getByRole("navigation", { name: "Workspace sections" })
-      .getByRole("button", { name, exact: true })
+      .getByRole("link", { name, exact: true })
       .click();
     if (name === "Catalog") {
       // The local beta can render the entire unfiltered catalog on entry.
