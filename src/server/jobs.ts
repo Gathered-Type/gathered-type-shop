@@ -156,7 +156,7 @@ export async function runJobs() {
     }
   }
   const attempts = await pool.query(
-    "SELECT id FROM shop.attempts WHERE provider='payway' AND state='pending' AND next_check_at<=now() ORDER BY next_check_at LIMIT 10",
+    "SELECT id FROM shop.attempts WHERE provider IN ('payway','stripe','paypal') AND state='pending' AND next_check_at<=now() ORDER BY next_check_at LIMIT 10",
   );
   for (const a of attempts.rows) {
     try {

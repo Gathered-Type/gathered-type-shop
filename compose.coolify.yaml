@@ -13,6 +13,10 @@ services:
     environment:
       APP_ENV: production
       DATABASE_URL: postgres://shop:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/shop
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
       PAYMENT_PROVIDER: payway
       PAYWAY_ENV: production
       APP_URL: ${APP_URL:?Set APP_URL}

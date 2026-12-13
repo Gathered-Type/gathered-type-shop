@@ -6,6 +6,7 @@ import { Form, RequiredKey } from "@/components/ui/form";
 import { FormLabel } from "@/components/ui/form-label";
 import { signupPhone } from "@/domain/download-signups";
 import { fulfillmentLabel, paymentLabel } from "./order-labels";
+import { gatewayNames,onlinePayment,hosted,type Gateway } from "@/domain/payment-options";
 import { dismissPayWay, openPayWay } from "./payway-checkout";
 import { OrderAcknowledgement } from "./order-acknowledgement";
 import { keepUntilPaid, rememberOrder, settlePaid } from "./order-history";
@@ -66,7 +67,15 @@ export function Checkout({
   const [ready, setReady] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [method, setMethod] = useState<"pickup" | "delivery">("pickup");
-  const [payment, setPayment] = useState<"payway" | "person">("payway");
+  const [payment, setPayment] = useState<Gateway | "person">("person");
+  const [gateways,setGateways]=useState<Gateway[]|null>(null);
+  useEffect(()=>{
+    let live=true;
+    api("payments/options").then(({gateways:active})=>{
+      if(live){setGateways(active);setPayment(active[0]??"person");}
+    }).catch(()=>{if(live)setGateways([]);});
+    return ()=>{live=false;};
+  },[]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingQuote, setPendingQuote] = useState(false);
@@ -156,7 +165,7 @@ export function Checkout({
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!quote || pendingQuote || busy || requestProduct || submitting.current) return;
+    if (!gateways || !quote || pendingQuote || busy || requestProduct || submitting.current) return;
     // Native submit events can arrive before React commits the disabled state.
     submitting.current = true;
     setBusy(true);
@@ -206,11 +215,11 @@ export function Checkout({
         placedAt: new Date().toISOString(),
       });
       if (buy.current) sessionStorage.removeItem(`${brand.site.namespace}-buy-now`);
-      // A bank-paid order keeps its books until ABA confirms the payment.
-      else if (payment === "payway") keepUntilPaid(order.id, items);
+      // A bank-paid order keeps its books until the provider confirms the payment.
+      else if (onlinePayment(payment)) keepUntilPaid(order.id, items);
       else saveCart([]);
-      // "Pay now": the order page opens ABA PayWay as soon as it loads.
-      if (payment === "payway" && !sponsorship && quote.total > 0)
+      // "Pay now": the order page opens hosted checkout as soon as it loads.
+      if (onlinePayment(payment) && !sponsorship && quote.total > 0)
         sessionStorage.setItem(`${brand.site.namespace}-pay-now`, order.id);
       const href = `/${code}/orders/${order.id}#${token}`;
       startStorefrontNavigation(href);
@@ -411,11 +420,11 @@ export function Checkout({
               <p>{w.free}</p>
             ) : (
               <>
-                <FormLabel className="radio">
+                {gateways?.includes("payway") && (<FormLabel className="radio">
                   <Input
                     type="radio"
                     name="payment"
-                    checked={payment === "payway"}
+                    checked={payment==="payway"}
                     onChange={() => setPayment("payway")}
                   />
                   <span className="payment-option-copy">
@@ -429,7 +438,12 @@ export function Checkout({
                   {brand.site.paymentImage && (
                     <img className="payment-brand" src={brand.site.paymentImage} width={60} height={45} alt="KHQR" />
                   )}
-                </FormLabel>
+                </FormLabel>)}
+                {gateways?.filter(hosted).map(g=><FormLabel className="radio" key={g}>
+                  <Input type="radio" name="payment" checked={payment===g} onChange={()=>setPayment(g)}/>
+                  <span className="payment-option-copy"><strong>{gatewayNames[g]}</strong>
+                  <small>{text("Pay online in USD.","បង់ប្រាក់តាមអ៊ីនធឺណិតជាដុល្លារ។")}</small></span>
+                </FormLabel>)}
                 <FormLabel className="radio">
                   <Input
                     type="radio"
@@ -457,7 +471,7 @@ export function Checkout({
           <Button
             variant="default"
             className="button checkout-submit"
-            disabled={busy || !quote || pendingQuote || !!requestProduct}
+            disabled={busy || !gateways || !quote || pendingQuote || !!requestProduct}
           >
             {busy
               ? "…"
@@ -465,7 +479,7 @@ export function Checkout({
                 ? text("Submit sponsorship request", "ផ្ញើសំណើឧបត្ថម្ភ")
                 : quote?.total === 0
                   ? text("Confirm free order", "បញ្ជាក់ការបញ្ជាទិញឥតគិតថ្លៃ")
-                  : payment === "payway"
+                  : onlinePayment(payment)
                     ? (donationCheckout ? donation("donateNow") : w.payNow)
                     : (donationCheckout ? donation("orderNow") : w.place)}
           </Button>
@@ -477,7 +491,7 @@ export function Checkout({
               )}
             </p>
           ) : null}
-          {!requesting && payment === "payway" && quote?.total ? (
+          {!requesting && payment==="payway" && quote?.total ? (
             <p className="checkout-next-note">
               {donationCheckout ? donation("bankNext") : text(
                 "Your order is saved first, then ABA PayWay opens to complete payment.",
@@ -731,7 +745,10 @@ export function OrderStatus({
     setPayment(null);
     setPaywayOpen(false);
     setReceiptOpen(false);
-    token.current = location.hash.slice(1);
+    const returnKey=brand.site.namespace+"-return-"+id;
+    token.current = location.hash.slice(1) || sessionStorage.getItem(returnKey) || "";
+    if (token.current && !location.hash) history.replaceState(null,"",location.pathname+"#"+token.current);
+    sessionStorage.removeItem(returnKey);
     void refresh(true);
     return () => {
       mounted.current = false;
@@ -750,12 +767,12 @@ export function OrderStatus({
     setPayment(null);
     document.querySelector<HTMLElement>(".order-acknowledgement")?.focus({ preventScroll: true });
   }, [order?.payment, paywayOpen]);
-  // Straight after "Pay now" at checkout, open ABA PayWay without another click.
+  // Straight after "Pay now" at checkout, open hosted checkout without another click.
   useEffect(() => {
     if (
       !order ||
       sessionStorage.getItem(`${brand.site.namespace}-pay-now`) !== order.id ||
-      order.method !== "payway" ||
+      !onlinePayment(order.method) ||
       order.state === "cancelled" ||
       !["unpaid", "pending"].includes(order.payment)
     )
@@ -768,7 +785,7 @@ export function OrderStatus({
     const requestOpen = ["pending", "offered"].includes(order.sponsorship?.status || "");
     const bankOpen =
       order.state !== "cancelled" &&
-      order.method === "payway" &&
+      onlinePayment(order.method) &&
       ["unpaid", "pending"].includes(order.payment) &&
       (!order.sponsorship || order.sponsorship.status === "accepted");
     if (!requestOpen && !bankOpen) return;
@@ -814,6 +831,11 @@ export function OrderStatus({
         token: requestedToken,
       });
       if (!current()) return;
+      if(hosted(d.provider)){
+        sessionStorage.setItem(brand.site.namespace+"-return-"+requestedId,requestedToken);
+        location.assign(d.redirect);
+        return;
+      }
       setPayment(d);
       if (d.provider === "payway") {
         const mode = await openPayWay(d);
@@ -978,7 +1000,7 @@ export function OrderStatus({
                 Confirm books handed over
               </Button>
             ) : null}
-            {order.method === "payway" &&
+            {onlinePayment(order.method) &&
             (!order.sponsorship || order.sponsorship.status === "accepted") &&
             order.state !== "cancelled" &&
             ["unpaid", "pending"].includes(order.payment) ? (
@@ -989,12 +1011,12 @@ export function OrderStatus({
             <Button variant="secondary" className="secondary" disabled={busy} onClick={() => refresh(true)}>
               {order.sponsorship && order.sponsorship.status !== "accepted"
                 ? text("Refresh request", "ផ្ទុកសំណើឡើងវិញ")
-                : order.method === "payway" && ["unpaid", "pending"].includes(order.payment)
+                : onlinePayment(order.method) && ["unpaid", "pending"].includes(order.payment)
                   ? w.refresh
                   : text("Refresh order", "ផ្ទុកការបញ្ជាទិញឡើងវិញ")}
             </Button>
           </div>
-          {order.method === "payway" && ["unpaid", "pending"].includes(order.payment) ? (
+          {onlinePayment(order.method) && ["unpaid", "pending"].includes(order.payment) ? (
             // Always present, so a result appearing here never moves the page.
             <p className="payment-note no-print" role="status">
               {note}

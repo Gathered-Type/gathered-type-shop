@@ -83,7 +83,8 @@ export function orderAcknowledgement(
       showPickupLocation: false,
     };
   const free = order.quote.total === 0;
-  const bank = order.method === "payway";
+  const international=order.method==="stripe"||order.method==="paypal";
+  const bank = order.method === "payway"||international;
   const counter = order.channel === "pos";
   const result: OrderAcknowledgement = {
     kind: free
@@ -117,7 +118,7 @@ export function orderAcknowledgement(
           "មិនត្រូវការបង់ប្រាក់សម្រាប់ការបញ្ជាទិញនេះទេ។",
         )
       : paid
-        ? bank
+        ? bank && !international
           ? text(
               "ABA PayWay has confirmed your payment. Keep this order number for your records.",
               "ABA PayWay បានបញ្ជាក់ការទូទាត់របស់អ្នក។ សូមរក្សាទុកលេខបញ្ជាទិញនេះ។",
@@ -126,7 +127,7 @@ export function orderAcknowledgement(
               "Your payment has been received. Keep this order number for your records.",
               "យើងបានទទួលការទូទាត់របស់អ្នក។ សូមរក្សាទុកលេខបញ្ជាទិញនេះ។",
             )
-        : bank
+        : international ? text("We are checking payment with your provider. Keep this page open.","យើងកំពុងផ្ទៀងផ្ទាត់ការទូទាត់។ សូមទុកទំព័រនេះបើក។") : bank
           ? text(
               "Payment is not confirmed yet. If you have already paid, keep this page open while we check with ABA. It updates automatically.",
               "មិនទាន់មានការបញ្ជាក់ការទូទាត់ទេ។ ប្រសិនបើអ្នកបានបង់ប្រាក់រួច សូមទុកទំព័រនេះបើក ខណៈយើងពិនិត្យជាមួយ ABA។ ទំព័រនេះនឹងធ្វើបច្ចុប្បន្នភាពដោយស្វ័យប្រវត្តិ។",

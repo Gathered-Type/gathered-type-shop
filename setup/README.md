@@ -8,7 +8,7 @@ The owner rents the server and controls the domain, billing and recovery email. 
 2. For a new server, compare a nearby [Hetzner](https://www.hetzner.com/cloud/) plan with [DigitalOcean](https://www.digitalocean.com/pricing/droplets). For a price reference, [Hetzner lists](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/) €5.49/month for CX23 and €8.49 for CX33 in Germany and Finland before VAT and IPv4. Check availability and current regional prices. Budget for 2 CPU cores and 4 GB memory for a small prebuilt app, around 8 GB or more for source builds. These are planning estimates. Build one service at a time on small hosts.
 3. Quote the full recurring bill including tax, IP, domain renewal, backup storage, mail, uploads and traffic. List optional services separately. Ask the owner to approve the plan and pay providers directly. Keep recovery codes with the owner.
 
-Supply the staff email and authenticated SMTP settings with a verified sender. For live online payments this integration requires ABA PayWay. Confirm eligibility and fees before renting a server if payments are essential. Keep the store private while merchant fields are blank.
+Supply the staff email and authenticated SMTP settings with a verified sender. For online payments connect [Stripe, PayPal or ABA PayWay](../docs/hosted-payments.md). Confirm eligibility and fees before renting a server if payments are essential. Leave unconfigured gateways disabled.
 
 ## Prepare settings
 
@@ -50,7 +50,7 @@ Use a clean shell without conflicting environment exports. To run a command insi
 
 1. Check `/shop-api/health/live` and `/shop-api/health/ready` for HTTP 200. Startup applies migrations. In the `app` terminal run `pnpm seed` once, then sign into `/staff`. The owner reads the bootstrap password privately, changes it, removes both `BOOTSTRAP_*` settings and redeploys.
 2. Add a book and cover. Confirm they survive restart. Set up `pnpm jobs:run` every minute inside `app` and verify delivery to the owner only.
-3. Test the order flow locally with mock payments. Production has no mock fallback. Only after explicit approval add `PAYWAY_MERCHANT_ID` and `PAYWAY_API_KEY`, configure merchant callbacks and verify reconciliation with the merchant. Never place a live order as a health check.
+3. Test the order flow locally with mock payments. Production has no mock fallback. For ABA only, after explicit approval add `PAYWAY_MERCHANT_ID` and `PAYWAY_API_KEY`, configure merchant callbacks and verify reconciliation with the merchant. Never place a live order as a health check.
 
 ## Keep it running
 

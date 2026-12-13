@@ -51,7 +51,7 @@ import { isTaxMode, taxPolicyFrom, withShopTax } from "@/domain/tax";
 import { integer, verifyCash, rounded } from "@/domain/money";
 import { fulfillmentOptions, isPaid } from "@/domain/operations";
 import { z } from "zod";
-import { paymentOptions } from "./payment-options";
+import { paymentOptions, enabledGateways } from "./payment-options";
 import {
   paymentOptionsSchema,
   publicExternalPayment,
@@ -773,7 +773,7 @@ export async function placeOrder(
     items: CartItem[];
     locale: Locale;
     method: "pickup" | "delivery";
-    payment: "payway" | "person";
+    payment: "payway" | "person" | "stripe" | "paypal";
     customer: Customer;
     coupon?: string;
     key: string;
@@ -852,6 +852,8 @@ export async function placeOrder(
           }
         : coupon,
     );
+    if ((q.total>0 || q.requiresSponsorship) && input.payment!=="person" && !(await enabledGateways(db)).includes(input.payment))
+      throw new ShopError("Payment option unavailable. Refresh to choose another.",409);
     const review = !!q.requiresSponsorship;
     // Requests do not reserve stock, but unavailable books must not enter review.
     if (review) await checkStock(db, q, products);
@@ -1131,21 +1133,21 @@ export async function confirmPayment(
       );
       await audit(
         db,
-        { id: "payway", role: "admin" },
+        { id: attempt.provider, role: "admin" },
         "duplicate-payment",
         o.id,
         { attemptId },
       );
       return { state: "confirmed", duplicate: true };
     }
-    await consume(db, o, { id: "payway", role: "admin" });
+    await consume(db, o, { id: attempt.provider, role: "admin" });
     await db.query(
       "UPDATE shop.attempts SET state='confirmed',evidence=$2 WHERE id=$1",
       [attemptId, JSON.stringify(evidence)],
     );
     await audit(
       db,
-      { id: "payway", role: "admin" },
+      { id: attempt.provider, role: "admin" },
       "payment-confirmed",
       o.id,
       { attemptId },
@@ -1528,7 +1530,7 @@ export async function staffOperation(
           "Disable a payment option instead of deleting its history.",
           409,
         );
-      const after = { ...next, version: before.version + 1 };
+      const after = { ...next,gateways:next.gateways??before.gateways, version: before.version + 1 };
       await db.query(
         "INSERT INTO shop.settings(key,data) VALUES('payment-options',$1) ON CONFLICT(key) DO UPDATE SET data=$1",
         [JSON.stringify(after)],
@@ -2469,6 +2471,8 @@ export async function staffOperation(
       await audit(db, a, op, o.id, { previousMethod: o.method });
       return { ok: true };
     } else if (op === "office-payway") {
+      if (!(await enabledGateways(db)).includes("payway"))
+        throw new ShopError("Payment option unavailable", 409);
       if (
         o.channel !== "web" ||
         o.state !== "placed" ||
@@ -2701,7 +2705,7 @@ export async function staffOperation(
         throw new ShopError("Invalid refund");
       if (o.refunded + data.amount > o.quote.total)
         throw new ShopError("Refund exceeds remaining payment");
-      if (o.method === "payway" && !String(data.externalReference || "").trim())
+      if (["payway","stripe","paypal"].includes(o.method) && !String(data.externalReference || "").trim())
         throw new ShopError(
           "Perform bank refund in merchant portal and record its reference",
         );
@@ -2714,7 +2718,7 @@ export async function staffOperation(
           BigInt(o.quote.tax) * BigInt(o.refunded + data.amount),
           BigInt(o.quote.total),
         ) - Number((o as Order & { refunded_tax: number }).refunded_tax || 0);
-      if (o.method !== "payway" && !isExternalPayment(o)) {
+      if (!["payway","stripe","paypal"].includes(o.method) && !isExternalPayment(o)) {
         const policy = await cashPolicy(db);
         const session = (
           await db.query(

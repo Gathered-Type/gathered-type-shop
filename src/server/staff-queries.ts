@@ -179,7 +179,7 @@ export async function staffOrders(
       cash_flows AS (
         SELECT cash,1 AS sign FROM selected WHERE cash IS NOT NULL
         UNION ALL
-        SELECT COALESCE(r.cash,jsonb_build_object('tenders',jsonb_build_array(jsonb_build_object('currency','USD','amount',r.amount)),'change','[]'::jsonb)),-1 FROM shop.refunds r JOIN selected s ON s.id=r.order_id WHERE r.method NOT IN ('payway','external')
+        SELECT COALESCE(r.cash,jsonb_build_object('tenders',jsonb_build_array(jsonb_build_object('currency','USD','amount',r.amount)),'change','[]'::jsonb)),-1 FROM shop.refunds r JOIN selected s ON s.id=r.order_id WHERE r.method NOT IN ('payway','stripe','paypal','external')
       ) SELECT t->>'currency' AS currency,sum((t->>'amount')::bigint * flow.sign * item.sign)::text AS amount FROM cash_flows flow CROSS JOIN LATERAL (
         SELECT value AS t,1 AS sign FROM jsonb_array_elements(cash->'tenders') UNION ALL SELECT value AS t,-1 AS sign FROM jsonb_array_elements(cash->'change')
       ) item GROUP BY 1`,

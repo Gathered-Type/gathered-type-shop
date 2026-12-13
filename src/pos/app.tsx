@@ -4,6 +4,7 @@ import {
   usePosCatalogLanguage,
   usePosCopy,
 } from "./language";
+import { type Gateway,gatewayNames } from "@/domain/payment-options";
 import { brandFilename } from "@/domain/brand-filename";
 import brand from "@/domain/brand.json";
 import { watchLoadingMotion } from "@/components/ui/loading-motion";
@@ -847,7 +848,13 @@ function App() {
       setError((e as Error).message);
     }
   }
-  async function bank() {
+  const [gateways,setGateways]=useState<Gateway[]>([]);
+  useEffect(()=>{
+    let active=true;
+    if(online && owner) api("payments/options").then(d=>{if(active)setGateways(d.gateways);}).catch(()=>{if(active)setGateways([]);});
+    return ()=>{active=false;};
+  },[online,owner]);
+  async function bank(payment:Gateway) {
     if (!online || !quote || busy || discountEditing || !owner || expired)
       return;
     setBusy(true);
@@ -861,7 +868,7 @@ function App() {
           items,
           locale: "en",
           method: "pickup",
-          payment: "payway",
+          payment,
           customer: {
             name: savedCustomer?.name || "POS guest",
             phone: savedCustomer?.phone || "In store",
@@ -876,6 +883,7 @@ function App() {
         };
         await db.put("meta", request, key("bankIntent"));
       }
+      if(request.payment!==payment)throw Error("Retry the original provider for this saved checkout.");
       const d = await api("pos/order", request);
       const pending = { orderId: d.order.id, token: d.token };
       const tx = db.transaction("meta", "readwrite", { durability: "strict" });
@@ -1755,16 +1763,16 @@ function App() {
                     >
                       {busy ? t("Saving…") : saleText("Complete cash sale", "Complete cash donation")}
                     </Button>
-                    <Button
+                    {gateways.map(g=><Button key={g}
                       variant="ghost"
                       className="bank"
                       disabled={
                         !online || busy || discountEditing || expired || !owner
                       }
-                      onClick={bank}
+                      onClick={()=>bank(g)}
                     >
-                      {t("ABA Pay / KHQR (online)")}
-                    </Button>
+                      {g==="payway"?t("ABA Pay / KHQR (online)"):gatewayNames[g]}
+                    </Button>)}
                   </>
                 ) : null}
                 {held.length ? (

@@ -10,6 +10,9 @@ import { confirmPayment, getOrder, hash } from "./commerce";
 import { storefrontOrderUrl, shopOrigins } from "./storefront-urls";
 import { ShopError } from "./auth";
 import { parseMoney } from "@/domain/money";
+import { hosted } from "@/domain/payment-options";
+import { enabledGateways } from "./payment-options";
+import { reconcileHosted } from "./hosted-payments";
 import { paywayRemark } from "./payway-remark";
 const fields = [
   "req_time",
@@ -92,6 +95,7 @@ const timestamp = () =>
     .slice(0, 14);
 export async function startPayment(orderId: string, token: string) {
   await getOrder(orderId, token);
+  if(!(await enabledGateways()).includes("payway")) throw new ShopError("Payment option unavailable",409);
   const cfg = config();
   return transaction(async (db) => {
     const o = (
@@ -329,7 +333,6 @@ export async function callback(
   return { accepted: true };
 }
 export async function reconcile(id: string, transport: typeof fetch = fetch) {
-  const cfg = config();
   const a = (await pool.query("SELECT * FROM shop.attempts WHERE id=$1", [id]))
     .rows[0];
   if (!a) throw new ShopError("Payment not found", 404);
@@ -342,6 +345,8 @@ export async function reconcile(id: string, transport: typeof fetch = fetch) {
     "UPDATE shop.attempts SET next_check_at=now()+$2::interval WHERE id=$1",
     [id, old ? "1 day" : "1 minute"],
   );
+  if(hosted(a.provider))return reconcileHosted(a,transport);
+  const cfg=config();
   if (
     a.environment !== cfg.env ||
     a.provider !== cfg.provider ||

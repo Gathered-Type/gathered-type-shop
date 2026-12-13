@@ -1,8 +1,23 @@
 import { z } from "zod";
 
+export const gatewayIds = ["payway", "stripe", "paypal"] as const;
+export type Gateway = (typeof gatewayIds)[number];
+export const gatewayNames = {
+  stripe: "Stripe",
+  paypal: "PayPal",
+  payway: "ABA PayWay",
+};
+export const hosted = (id: string): id is "stripe" | "paypal" =>
+  id === "stripe" || id === "paypal";
+export const onlinePayment = (id: string) => id === "payway" || hosted(id);
 export const paymentOptionsSchema = z
   .object({
     version: z.number().int().min(0).max(1_000_000_000),
+    gateways: z
+      .array(z.enum(gatewayIds))
+      .max(3)
+      .refine((v) => new Set(v).size === v.length)
+      .optional(),
     methods: z
       .array(
         z.object({

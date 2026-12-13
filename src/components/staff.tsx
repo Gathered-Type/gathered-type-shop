@@ -3577,13 +3577,13 @@ export function Staff() {
                               External refund reference
                               <Input
                                 name="externalReference"
-                                required={["payway", "external"].includes(
+                                required={["payway", "stripe", "paypal", "external"].includes(
                                   order.method,
                                 )}
                                 maxLength={200}
                               />
                             </FormLabel>
-                            {order.method !== "payway" &&
+                            {!["payway", "stripe", "paypal"].includes(order.method) &&
                             order.method !== "external" ? (
                               <FormLabel>
                                 Cash refund currency
@@ -3600,7 +3600,7 @@ export function Staff() {
                               </FormLabel>
                             ) : null}
                             {data.policy?.tillManagementEnabled &&
-                            order.method !== "payway" &&
+                            !["payway", "stripe", "paypal"].includes(order.method) &&
                             order.method !== "external" ? (
                               <FormLabel>
                                 Cash session

@@ -4,7 +4,7 @@ A self-hosted bookshop with a public catalog, checkout, staff workspace and brow
 
 ## Launch Shop with your AI agent
 
-Start with an empty catalog. You can add a book and try checkout without charging a customer. You’ll need a domain and an email provider. Live online payments require an ABA PayWay merchant account.
+Start with an empty catalog. You can add a book and try checkout without charging a customer. You’ll need a domain and an email provider. [Choose Stripe Checkout, PayPal or ABA PayWay](docs/hosted-payments.md) for online payments. Each merchant uses their own account.
 
 You own the hosting account and pay the provider directly. Copy this prompt into an AI coding agent that can run commands.
 
@@ -59,7 +59,7 @@ Before running `pnpm seed`, set `BOOTSTRAP_EMAIL` and `BOOTSTRAP_PASSWORD` in `.
 
 Set the application environment in your host before running migrations or starting the server. Use a dedicated PostgreSQL database, persistent storage for `media/`, and an HTTPS origin in `APP_URL` with `APP_ENV=production`. Schedule `pnpm jobs:run` against the running instance. [Database backups](docs/database-backups.md) copy that database to a separate private bucket. They stay off until the backup variables are set. The included Dockerfile builds the standalone server and optional book mockup renderer. The container runs migrations at start and has a separate bootstrap command, `pnpm seed`. Monitor `/shop-api/health/live` and `/shop-api/health/ready`.
 
-The storefront supports English and Khmer on a single origin. Set both `SHOP_EN_URL` and `SHOP_KM_URL` for separate hosts. Set `SHOP_STOREFRONT_LOCALES=es` to enable the Spanish storefront, and `SHOP_STOREFRONT_DEFAULT=es` to open it on the application origin. Use settings for staff and POS language preferences. The commerce model uses USD, with optional KHR cash handling and support for ABA PayWay where configured.
+The storefront supports English and Khmer on a single origin. Set both `SHOP_EN_URL` and `SHOP_KM_URL` for separate hosts. Set `SHOP_STOREFRONT_LOCALES=es` to enable the Spanish storefront, and `SHOP_STOREFRONT_DEFAULT=es` to open it on the application origin. Use settings for staff and POS language preferences. The commerce model uses USD, with optional KHR cash handling and optional Stripe, PayPal and ABA PayWay checkout.
 
 Under **Staff → Settings → Storefront**, enable **Donation mode** to use donation
 wording on the storefront, at the POS, and in customer emails and receipts.

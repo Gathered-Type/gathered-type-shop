@@ -96,7 +96,9 @@ import {
 import { cashSchema } from "@/domain/validation";
 import { storefrontSettings } from "@/server/storefront";
 import { storeDetails } from "@/server/receipts";
-import { paymentOptions } from "@/server/payment-options";
+import { hosted } from "@/domain/payment-options";
+import { startHosted } from "@/server/hosted-payments";
+import { paymentOptions, enabledGateways, readyGateways } from "@/server/payment-options";
 import { publicExternalPayment } from "@/domain/payment-options";
 import { runJobs } from "@/server/jobs";
 import {
@@ -222,6 +224,7 @@ async function handler(
     if (post && path !== "payway/callback") await limited(req, path);
     let result: unknown;
     if (path === "health/live") result = { ok: true };
+    else if(path==="payments/options" && !post) result={gateways:await enabledGateways()};
     else if (path === "turnstile" && !post)
       result = { siteKey: turnstileSiteKey() };
     else if (path === "health/ready") {
@@ -251,7 +254,7 @@ async function handler(
         .extend({
           customer,
           newsletterOptIn: z.boolean().optional(),
-          payment: z.enum(["payway", "person"]),
+          payment: z.enum(["payway", "person","stripe","paypal"]),
           displayLocale: z.string().min(2).max(64).optional(),
           key: z.uuid(),
           turnstile: z.string().max(2048).optional(),
@@ -330,7 +333,8 @@ async function handler(
       const d = z
         .object({ orderId: z.uuid(), token: z.string() })
         .parse(await body(req));
-      result = await startPayment(d.orderId, d.token);
+      const order=await getOrder(d.orderId,d.token);
+      result=hosted(order.method)? await startHosted(d.orderId,d.token) : await startPayment(d.orderId,d.token);
     } else if (path === "payments/check" && post) {
       const d = z
         .object({ orderId: z.uuid(), token: z.string() })
@@ -381,7 +385,7 @@ async function handler(
           customer,
           method: z.literal("pickup"),
           customerId: z.uuid().optional(),
-          payment: z.literal("payway"),
+          payment: z.enum(["payway","stripe","paypal"]),
           key: z.uuid(),
           discount: z
             .object({
@@ -721,7 +725,7 @@ async function handler(
           storefront.khmerSearchEnabled,
         ),
         receipts: allowed ? await storeDetails() : undefined,
-        paymentOptions: allowed ? await paymentOptions() : undefined,
+        paymentOptions: allowed ? {...await paymentOptions(),ready:readyGateways()} : undefined,
         initialExternalPaymentLabel: allowed ? installation.site.externalPayment.label : undefined,
         policy: await cashPolicy(),
         tax: await taxPolicy(),

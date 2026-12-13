@@ -12,7 +12,7 @@ import { words } from "./i18n";
 import { forgetOrder, loadOrders, orderLink, settlePaid, type SavedOrder } from "./order-history";
 type Row = SavedOrder & { order: Order | null };
 const awaitingBank = (o: Order) =>
-  o.method === "payway" &&
+  ["payway", "stripe", "paypal"].includes(o.method) &&
   o.state !== "cancelled" &&
   ["unpaid", "pending"].includes(o.payment) &&
   (!o.sponsorship || o.sponsorship.status === "accepted");
@@ -52,7 +52,7 @@ function useSavedOrders() {
   return { rows, savedCount };
 }
 function payNow(row: SavedOrder) {
-  // The order page opens ABA PayWay as soon as it loads.
+  // The order page opens checkout as soon as it loads.
   sessionStorage.setItem(`${brand.site.namespace}-pay-now`, row.id);
   const href = orderLink(row);
   startStorefrontNavigation(href);

@@ -368,3 +368,124 @@ it("versions and audits configurable methods, preserves old labels, and disables
     (await getOrder(o.id, undefined, manager)).external_payment?.label,
   ).toBe(methodLabel);
 });
+
+it("gates hosted checkouts, binds receipts to the saved order and reconciles retries once", async () => {
+  const { startHosted } = await import("../../src/server/hosted-payments");
+  const { reconcile } = await import("../../src/server/payway");
+  process.env.STRIPE_SECRET_KEY = "sk_test_fixture";
+  process.env.PAYPAL_ENV = "sandbox";
+  process.env.PAYPAL_CLIENT_ID = "example";
+  process.env.PAYPAL_CLIENT_SECRET = "example";
+  for (const gateway of ["stripe", "paypal"] as const) {
+    const request = {
+      items: [{ productId: "book", quantity: 1 }],
+      locale: "en" as const,
+      method: "pickup" as const,
+      payment: gateway,
+      customer: { name: "Example", phone: "+12025550100" },
+      key: randomUUID(),
+    };
+    await expect(placeOrder(request)).rejects.toThrow(/unavailable/);
+    const saved = await paymentOptions();
+    await op(manager, "payment-options", {
+      ...saved,
+      gateways: [gateway],
+      reason: "Pilot",
+    });
+    const { order: o, token } = await placeOrder(request);
+    let intent = "",
+      valid = false,
+      created = 0,
+      captures = 0;
+    const transport: typeof fetch = async (url, options) => {
+      const path = new URL(String(url)).pathname;
+      const body = String(options?.body);
+      expect(body).not.toContain(token);
+      const headers = new Headers(options?.headers);
+      if (path === "/v1/oauth2/token")
+        return Response.json({ access_token: "test" });
+      if (path === "/v1/checkout/sessions") {
+        created++;
+        intent = new URLSearchParams(body).get("client_reference_id")!;
+        expect(headers.get("Idempotency-Key")).toBe(intent);
+        return Response.json({
+          id: "cs_test_Session",
+          url: "https://checkout.stripe.com/example",
+          livemode: false,
+        });
+      }
+      if (path === "/v1/checkout/sessions/cs_test_Session")
+        return Response.json({
+          id: "cs_test_Session",
+          client_reference_id: intent,
+          mode: "payment",
+          currency: "usd",
+          livemode: false,
+          status: "complete",
+          payment_status: "paid",
+          amount_total: valid ? o.quote.total : 1,
+          payment_intent: "pi_received",
+        });
+      if (path === "/v2/checkout/orders") {
+        created++;
+        intent = JSON.parse(body).purchase_units[0].reference_id;
+        expect(headers.get("PayPal-Request-Id")).toBe(intent);
+        return Response.json({
+          id: "PAY1",
+          links: [
+            {
+              rel: "payer-action",
+              href: "https://www.sandbox.paypal.com/example",
+            },
+          ],
+        });
+      }
+      if (path.endsWith("/capture")) {
+        captures++;
+        return Response.json({});
+      }
+      const amount = {
+        currency_code: valid ? "USD" : "EUR",
+        value: (o.quote.total / 100).toFixed(2),
+      };
+      return Response.json({
+        id: "PAY1",
+        intent: "CAPTURE",
+        status: captures ? "COMPLETED" : "APPROVED",
+        purchase_units: [
+          {
+            reference_id: intent,
+            amount,
+            payments: {
+              captures: [{ amount, id: "cap", status: "COMPLETED" }],
+            },
+          },
+        ],
+      });
+    };
+    const first = await startHosted(o.id, token, transport);
+    expect(first.provider).toBe(gateway);
+    expect(await startHosted(o.id, token, transport)).toEqual(first);
+    expect(created).toBe(1);
+    await expect(reconcile(intent, transport)).rejects.toThrow(/evidence/);
+    expect(captures).toBe(0);
+    expect((await getOrder(o.id, token)).payment).toBe("pending");
+    await op(manager, "payment-options", {
+      ...(await paymentOptions()),
+      gateways: ["payway"],
+      reason: "Pause",
+    });
+    await expect(startHosted(o.id, token, transport)).rejects.toThrow(
+      /unavailable/,
+    );
+    valid = true;
+    await reconcile(intent, transport);
+    await reconcile(intent, transport);
+    expect(captures).toBe(gateway === "paypal" ? 1 : 0);
+    expect((await getOrder(o.id, token)).payment).toBe("confirmed");
+    const refund={key:randomUUID(),orderId:o.id,amount:o.quote.total,reason:"Customer request"};
+    await expect(op(manager,"refund",refund)).rejects.toThrow(/merchant portal/);
+    await op(manager,"refund",{...refund,externalReference:"provider-refund"});
+    expect((await staffOrders(manager,{q:o.reference,dateScope:"all"})).tenderTotals).toEqual({USD:0,KHR:0});
+  }
+});

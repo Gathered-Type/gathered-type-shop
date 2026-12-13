@@ -123,7 +123,7 @@ export function OrderWorkflow({
                     ? pickup
                       ? "Prepare the books now. Collect payment before the customer takes them."
                       : "Prepare the parcel now. Collect payment before shipping; cash on delivery is not supported."
-                    : "Wait for verified ABA payment before handover. A customer screenshot or payment return page is not confirmation."
+                    : "Wait for verified payment before handover. A customer screenshot or payment return page is not confirmation."
                   : order.fulfillment === "dispatched"
                     ? "The parcel has shipped. Mark delivered after delivery is confirmed."
                     : pickup
@@ -366,7 +366,7 @@ export function OrderWorkflow({
           onOperation={onOperation}
         />
       ) : null}
-      {collectABA && canCollectPayment ? (
+      {collectABA && canCollectPayment && (paymentOptions?.gateways ?? ["payway"]).includes("payway") ? (
         <div className="order-bank-payment">
           <h4>Collect with ABA PayWay</h4>
           <p>

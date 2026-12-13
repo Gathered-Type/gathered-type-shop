@@ -47,6 +47,8 @@ export function receiptPaymentMethod(
 ) {
   if (cash || method === "cash") return t("Cash", "សាច់ប្រាក់");
   if (total === 0) return t("No payment required", "មិនត្រូវការបង់ប្រាក់");
+  if(method==="stripe")return "Stripe";
+  if(method==="paypal")return "PayPal";
   if (method === "payway") return "ABA PayWay";
   if (method === "external")
     return externalLabel || t("External payment", "ការទូទាត់ខាងក្រៅ");

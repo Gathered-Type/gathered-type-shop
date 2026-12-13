@@ -122,6 +122,8 @@ export default {
     "No payment at this step": "En este paso no se realiza ningún pago",
     "We will review your request and email the price we can offer. You must confirm that price before payment. Offers remain open for 30 days.":
       "Revisaremos tu solicitud y te enviaremos por correo el precio que podemos ofrecerte. Confirma el precio antes de pagar. La oferta es válida durante 30 días.",
+    "Pay online in USD.": "Paga en línea en dólares estadounidenses.",
+    "We are checking payment with your provider. Keep this page open.": "Estamos verificando el pago con tu proveedor. Mantén abierta esta página.",
     "Pay securely through ABA PayWay.": "Paga de forma segura con ABA PayWay.",
     "Pay when collecting your books or as arranged with the shop.":
       "Paga al recoger los libros o según lo acordado con la tienda.",
